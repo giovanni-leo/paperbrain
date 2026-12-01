@@ -1,10 +1,10 @@
 {$DOMAIN} {
-	# Port 80 isn't reachable from outside in this deployment, so rely on the
-	# TLS-ALPN-01 challenge (port 443 only) instead of the default HTTP-01 one.
+	# DNS-01 challenge: proves ownership of the domain via DuckDNS's API
+	# instead of answering on port 80/443, since both are already in use by
+	# another service on this network. Works regardless of which router
+	# ports are free.
 	tls {
-		issuer acme {
-			disable_http_challenge
-		}
+		dns duckdns {$DUCKDNS_TOKEN}
 	}
 
 	request_body {

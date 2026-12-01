@@ -27,11 +27,16 @@ la flessibilità di Evernote con la solidità di Paperless-ngx.
 - **backend/** — FastAPI + SQLAlchemy, Postgres in produzione, file originali
   su un volume Docker.
 - **frontend/** — React + Vite + TypeScript, servito da Caddy, che fa anche da
-  reverse proxy verso `/api` e ottiene da solo un certificato HTTPS
-  (Let's Encrypt) per il dominio pubblico configurato.
+  reverse proxy verso `/api` e ottiene da solo un certificato HTTPS vero
+  (Let's Encrypt) tramite l'API di DuckDNS — utile quando le porte 80/443
+  del router sono già occupate da un altro servizio sulla stessa rete.
 - **docker-compose.yml** — orchestrazione completa: Postgres, backend, frontend.
 
 ## Avvio (self-hosted con Docker, raggiungibile da internet via HTTPS)
+
+Serve un hostname gratuito da [DuckDNS](https://www.duckdns.org): accedi con
+Google/GitHub, crea un sottodominio (es. `paperbrain-leo` →
+`paperbrain-leo.duckdns.org`) e copia il token mostrato in cima alla pagina.
 
 ```bash
 cp .env.example .env
@@ -39,9 +44,10 @@ cp .env.example .env
 
 Modifica `.env`:
 - `APP_PASSWORD` (e idealmente `POSTGRES_PASSWORD`)
-- `DOMAIN`: l'hostname pubblico con cui raggiungerai l'app (es. un hostname
-  DynDNS del tuo router, tipo `leo-internetbox.ch`). Deve già puntare
-  all'IP pubblico di questo server.
+- `DOMAIN`: il sottodominio DuckDNS appena creato
+- `DUCKDNS_TOKEN`: il token copiato dalla pagina DuckDNS
+- `HTTPS_PORT`: la porta pubblica che userai (default `8443`, utile quando
+  le porte 80/443 del router sono già assegnate ad altri servizi)
 
 Poi:
 
@@ -49,12 +55,13 @@ Poi:
 docker compose up -d --build
 ```
 
-**Sul router**, inoltra la porta pubblica **443** verso la porta 443 di questo
-server (la porta 80 resta libera per altri servizi, non serve per il
-certificato: Caddy lo ottiene via sfida TLS-ALPN-01, che usa solo la 443).
+**Sul router**, inoltra la porta pubblica scelta (es. **8443**) verso la
+porta 443 di questo server. Non serve toccare le porte 80/443 esistenti:
+Caddy ottiene il certificato tramite una verifica DNS (via API DuckDNS),
+che non richiede alcuna porta aperta per la verifica stessa.
 
-L'app sarà raggiungibile su `https://<DOMAIN>` (es.
-`https://leo-internetbox.ch`), senza indicare alcuna porta. Accedi con
+L'app sarà raggiungibile su `https://<DOMAIN>:<HTTPS_PORT>` (es.
+`https://paperbrain-leo.duckdns.org:8443`). Accedi con
 `APP_USERNAME`/`APP_PASSWORD` definiti in `.env`. Il certificato viene
 rinnovato automaticamente da Caddy; i dati del certificato sono persistiti
 nel volume `caddy_data`, quindi un rebuild dell'immagine non richiede di
@@ -62,9 +69,8 @@ richiederlo da capo (evita di avvicinarsi ai rate limit di Let's Encrypt).
 
 > Se accedi da un dispositivo collegato alla stessa rete di casa, verifica
 > che il router supporti il "NAT loopback/hairpinning": alcuni router non
-> permettono di richiamare dall'interno il proprio hostname/IP pubblico. Lo
-> Swisscom Internet-Box normalmente lo supporta; se non funzionasse dalla
-> LAN, da fuori casa funzionerà comunque regolarmente.
+> permettono di richiamare dall'interno il proprio hostname/IP pubblico. Se
+> non funzionasse dalla LAN, da fuori casa funzionerà comunque regolarmente.
 
 ## Sviluppo locale (senza Docker)
 
