@@ -35,10 +35,9 @@ services:
     depends_on:
       - backend
     environment:
-      DOMAIN: ${DOMAIN:?Set DOMAIN in .env to your DuckDNS hostname}
-      DUCKDNS_TOKEN: ${DUCKDNS_TOKEN:?Set DUCKDNS_TOKEN in .env (from duckdns.org)}
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env to your public hostname (e.g. leo-internetbox.ch)}
     ports:
-      - "${HTTPS_PORT:-8443}:443"
+      - "${HTTPS_PORT:-5000}:443"
     volumes:
       - caddy_data:/data
       - caddy_config:/config

@@ -1,11 +1,13 @@
 {$DOMAIN} {
-	# DNS-01 challenge: proves ownership of the domain via DuckDNS's API
-	# instead of answering on port 80/443, since both are already in use by
-	# another service on this network. Works regardless of which router
-	# ports are free.
-	tls {
-		dns duckdns {$DUCKDNS_TOKEN}
-	}
+	# Self-signed certificate (Caddy's own local CA): no public CA can issue
+	# a trusted certificate for this hostname right now (no DNS API access,
+	# and ports 80/443 are already used by another service on this network).
+	# Browsers will show a one-time warning per device until then.
+	#
+	# Once port 443 is free on the router, switch to automatic HTTPS by
+	# simply deleting the "tls internal" line below — Caddy will request a
+	# real Let's Encrypt certificate on its own.
+	tls internal
 
 	request_body {
 		max_size 200MB
