@@ -1,0 +1,22 @@
+{$DOMAIN} {
+	# Port 80 isn't reachable from outside in this deployment, so rely on the
+	# TLS-ALPN-01 challenge (port 443 only) instead of the default HTTP-01 one.
+	tls {
+		issuer acme {
+			disable_http_challenge
+		}
+	}
+
+	request_body {
+		max_size 200MB
+	}
+
+	encode gzip
+
+	@api path /api/*
+	reverse_proxy @api backend:8000
+
+	root * /srv
+	try_files {path} /index.html
+	file_server
+}

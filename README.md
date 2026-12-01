@@ -26,25 +26,45 @@ la flessibilità di Evernote con la solidità di Paperless-ngx.
 
 - **backend/** — FastAPI + SQLAlchemy, Postgres in produzione, file originali
   su un volume Docker.
-- **frontend/** — React + Vite + TypeScript, servito da nginx (che fa anche da
-  reverse proxy verso `/api`).
+- **frontend/** — React + Vite + TypeScript, servito da Caddy, che fa anche da
+  reverse proxy verso `/api` e ottiene da solo un certificato HTTPS
+  (Let's Encrypt) per il dominio pubblico configurato.
 - **docker-compose.yml** — orchestrazione completa: Postgres, backend, frontend.
 
-## Avvio (self-hosted con Docker)
+## Avvio (self-hosted con Docker, raggiungibile da internet via HTTPS)
 
 ```bash
 cp .env.example .env
 ```
 
-Modifica `.env` impostando almeno `APP_PASSWORD` (e idealmente
-`POSTGRES_PASSWORD`), poi:
+Modifica `.env`:
+- `APP_PASSWORD` (e idealmente `POSTGRES_PASSWORD`)
+- `DOMAIN`: l'hostname pubblico con cui raggiungerai l'app (es. un hostname
+  DynDNS del tuo router, tipo `leo-internetbox.ch`). Deve già puntare
+  all'IP pubblico di questo server.
+
+Poi:
 
 ```bash
 docker compose up -d --build
 ```
 
-L'app sarà disponibile su `http://localhost:8080` (o la porta indicata da
-`HTTP_PORT`). Accedi con `APP_USERNAME`/`APP_PASSWORD` definiti in `.env`.
+**Sul router**, inoltra la porta pubblica **443** verso la porta 443 di questo
+server (la porta 80 resta libera per altri servizi, non serve per il
+certificato: Caddy lo ottiene via sfida TLS-ALPN-01, che usa solo la 443).
+
+L'app sarà raggiungibile su `https://<DOMAIN>` (es.
+`https://leo-internetbox.ch`), senza indicare alcuna porta. Accedi con
+`APP_USERNAME`/`APP_PASSWORD` definiti in `.env`. Il certificato viene
+rinnovato automaticamente da Caddy; i dati del certificato sono persistiti
+nel volume `caddy_data`, quindi un rebuild dell'immagine non richiede di
+richiederlo da capo (evita di avvicinarsi ai rate limit di Let's Encrypt).
+
+> Se accedi da un dispositivo collegato alla stessa rete di casa, verifica
+> che il router supporti il "NAT loopback/hairpinning": alcuni router non
+> permettono di richiamare dall'interno il proprio hostname/IP pubblico. Lo
+> Swisscom Internet-Box normalmente lo supporta; se non funzionasse dalla
+> LAN, da fuori casa funzionerà comunque regolarmente.
 
 ## Sviluppo locale (senza Docker)
 
@@ -71,8 +91,11 @@ su `localhost:8000` (vedi `frontend/vite.config.ts`).
 
 ## Note di sicurezza
 
-L'autenticazione è volutamente semplice (un solo utente, HTTP Basic) perché
-pensata per un uso personale dietro una rete fidata o un reverse proxy con
-TLS. Se esponi l'app su internet, mettila dietro HTTPS (es. Caddy, Traefik o
-nginx con certificato) e valuta un livello di autenticazione più robusto
-prima di aggiungere utenti multipli.
+L'autenticazione è volutamente semplice (un solo utente, HTTP Basic),
+pensata per un uso personale. Davanti a Caddy, con HTTPS attivo, le
+credenziali viaggiano cifrate — a differenza di un'esposizione diretta su
+HTTP semplice. Resta comunque un singolo livello di protezione esposto su
+internet: usa una password lunga e unica in `APP_PASSWORD`. Se in futuro
+servissero più utenti o un login più robusto (es. un secondo fattore), è un
+miglioramento da aggiungere prima di condividere l'accesso con altre
+persone.

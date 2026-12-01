@@ -34,9 +34,16 @@ services:
     restart: unless-stopped
     depends_on:
       - backend
+    environment:
+      DOMAIN: ${DOMAIN:?Set DOMAIN in .env to your public hostname (e.g. leo-internetbox.ch)}
     ports:
-      - "${HTTP_PORT:-8080}:80"
+      - "443:443"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
 
 volumes:
   postgres_data:
   uploads:
+  caddy_data:
+  caddy_config:
