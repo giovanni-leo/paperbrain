@@ -99,6 +99,28 @@ npm run dev
 Il dev server di Vite inoltra automaticamente le richieste `/api` al backend
 su `localhost:8000` (vedi `frontend/vite.config.ts`).
 
+## Importazione da Evernote
+
+`scripts/import_evernote.py` importa un notebook esportato da Evernote in
+formato `.enex`: ogni allegato diventa un documento, il testo di ogni nota
+diventa una nota collegata, entrambi taggati con il tag scelto.
+
+Per esportare da Evernote: tasto destro sul notebook → **Esporta
+notebook...** → formato **Evernote XML Format (.enex)**.
+
+```bash
+pip install requests
+python3 scripts/import_evernote.py privato.enex \
+  --url https://leo.internet-box.ch:5000 \
+  --username admin --password '...' \
+  --tag privato
+```
+
+Aggiungi `--dry-run` per vedere cosa verrebbe importato senza caricare
+nulla. Lo script si connette senza verificare il certificato TLS per
+default (coerente con il certificato autofirmato in uso); una volta
+passati a un certificato reale, aggiungi `--verify-tls`.
+
 ## Note di sicurezza
 
 L'autenticazione è volutamente semplice (un solo utente, HTTP Basic),
