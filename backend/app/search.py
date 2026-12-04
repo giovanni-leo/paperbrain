@@ -89,3 +89,34 @@ def apply_search(query: Query, db: Session, q: str) -> Query:
     return query.filter(or_(SEARCH_VECTOR.op("@@")(tsquery), title_match)).order_by(
         func.ts_rank(SEARCH_VECTOR, tsquery).desc(), models.Document.created_at.desc()
     )
+
+
+def _any_terms_tsquery(terms: list[str]) -> str | None:
+    parts = []
+    for term in terms:
+        words = [w for w in re.findall(r"[^\W_]+", term) if len(w) >= 2]
+        if words:
+            parts.append("(" + " & ".join(f"{w}:*" for w in words) + ")")
+    return " | ".join(parts) or None
+
+
+def find_by_terms(query: Query, db: Session, terms: list[str], limit: int) -> list[models.Document]:
+    """Documents matching any of the terms, best matches first."""
+    if not _is_postgres(db.get_bind()):
+        conds = [
+            col.ilike(f"%{t}%")
+            for t in terms
+            for col in (models.Document.title, models.Document.original_filename, models.Document.content_text)
+        ]
+        return query.filter(or_(*conds)).order_by(models.Document.created_at.desc()).limit(limit).all() if conds else []
+
+    tsquery_text = _any_terms_tsquery(terms)
+    if tsquery_text is None:
+        return []
+    tsquery = func.to_tsquery(_fts_config, tsquery_text)
+    return (
+        query.filter(SEARCH_VECTOR.op("@@")(tsquery))
+        .order_by(func.ts_rank(SEARCH_VECTOR, tsquery).desc(), models.Document.created_at.desc())
+        .limit(limit)
+        .all()
+    )

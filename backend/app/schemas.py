@@ -45,6 +45,22 @@ class IndexingStatus(BaseModel):
     failed: int
 
 
+class AskRequest(BaseModel):
+    question: str
+    tag_id: str | None = None
+
+
+class AskResponse(BaseModel):
+    answer: str
+    documents: list[DocumentOut]
+    documents_read: int
+    scope_tags: list[str]
+
+
+class AskConfig(BaseModel):
+    enabled: bool
+
+
 class DocumentUpdate(BaseModel):
     title: str | None = None
     tag_ids: list[str] | None = None

@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .database import Base, engine
-from .routers import documents, imports, tags
+from .routers import ask, documents, imports, tags
 from .schema_sync import sync_missing_columns
 from .search import setup_search
 from .storage import ensure_upload_dir
@@ -38,3 +38,4 @@ def health() -> dict[str, str]:
 app.include_router(documents.router)
 app.include_router(tags.router)
 app.include_router(imports.router)
+app.include_router(ask.router)

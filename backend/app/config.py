@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     app_password: str = "change-me"
     cors_origins: str = "*"
     ocr_languages: str = "ita+eng+fra+deu"
+    anthropic_api_key: str = ""
+    claude_model: str = "claude-opus-5-5"
 
     class Config:
         env_file = ".env"

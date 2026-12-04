@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, documentsApi, tagsApi } from "./lib/api";
-import type { Credentials, Document, Tag } from "./lib/types";
+import { ApiError, askApi, documentsApi, tagsApi } from "./lib/api";
+import type { AskResponse, Credentials, Document, Tag } from "./lib/types";
 import { Login } from "./components/Login";
 import { Sidebar } from "./components/Sidebar";
 import { UploadDropzone } from "./components/UploadDropzone";
 import { DocumentCard } from "./components/DocumentCard";
 import { DocumentPreviewPane } from "./components/DocumentPreviewPane";
 import { ImportEnex } from "./components/ImportEnex";
+import { AnswerPanel } from "./components/AnswerPanel";
 
 const STORAGE_KEY = "paperbrain-credentials";
 
@@ -27,6 +28,12 @@ function App() {
 
   const [uploading, setUploading] = useState(false);
   const [indexPending, setIndexPending] = useState(0);
+
+  const [askEnabled, setAskEnabled] = useState(false);
+  const [askQuestion, setAskQuestion] = useState<string | null>(null);
+  const [askResult, setAskResult] = useState<AskResponse | null>(null);
+  const [askError, setAskError] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const refreshAll = useCallback(
@@ -52,6 +59,14 @@ function App() {
 
   useEffect(() => {
     if (!creds) return;
+    askApi
+      .config(creds)
+      .then((c) => setAskEnabled(c.enabled))
+      .catch(() => {});
+  }, [creds]);
+
+  useEffect(() => {
+    if (!creds) return;
     const poll = () =>
       documentsApi
         .indexingStatus(creds)
@@ -63,10 +78,11 @@ function App() {
   }, [creds]);
 
   useEffect(() => {
-    if (selectedDocId && !documents.some((d) => d.id === selectedDocId)) {
+    const answerDocs = askResult?.documents ?? [];
+    if (selectedDocId && ![...documents, ...answerDocs].some((d) => d.id === selectedDocId)) {
       setSelectedDocId(null);
     }
-  }, [documents, selectedDocId]);
+  }, [documents, askResult, selectedDocId]);
 
   async function handleLogin(c: Credentials) {
     try {
@@ -82,6 +98,28 @@ function App() {
   function handleLogout() {
     sessionStorage.removeItem(STORAGE_KEY);
     setCreds(null);
+  }
+
+  async function handleAsk() {
+    const question = search.trim();
+    if (!creds || !askEnabled || !question || asking) return;
+    setAskQuestion(question);
+    setAskResult(null);
+    setAskError(null);
+    setAsking(true);
+    try {
+      setAskResult(await askApi.ask(creds, question, tagId));
+    } catch (err) {
+      setAskError(err instanceof ApiError ? err.message : "Impossibile ottenere una risposta");
+    } finally {
+      setAsking(false);
+    }
+  }
+
+  function closeAnswer() {
+    setAskQuestion(null);
+    setAskResult(null);
+    setAskError(null);
   }
 
   async function handleUploadFiles(files: FileList) {
@@ -103,7 +141,10 @@ function App() {
     return <Login onLogin={handleLogin} error={authError} />;
   }
 
-  const selectedDoc = documents.find((d) => d.id === selectedDocId) ?? null;
+  const selectedDoc =
+    documents.find((d) => d.id === selectedDocId) ??
+    askResult?.documents.find((d) => d.id === selectedDocId) ??
+    null;
 
   return (
     <div className="app-shell">
@@ -144,11 +185,28 @@ function App() {
           <h1>Paperbrain</h1>
           <input
             className="search-box"
-            placeholder="Cerca nel titolo e nel testo…"
+            placeholder={askEnabled ? "Cerca, o fai una domanda e premi Invio…" : "Cerca nel titolo e nel testo…"}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") handleAsk();
+            }}
           />
+          {askEnabled && search.trim() && !asking && (
+            <span className="muted small search-hint">Invio: chiedi all'assistente</span>
+          )}
         </header>
+
+        {askQuestion && (
+          <AnswerPanel
+            question={askQuestion}
+            result={askResult}
+            loading={asking}
+            error={askError}
+            onOpenDocument={(doc) => setSelectedDocId(doc.id)}
+            onClose={closeAnswer}
+          />
+        )}
 
         {loadError && <p className="error">{loadError}</p>}
 
@@ -170,7 +228,7 @@ function App() {
               onOpen={() => setSelectedDocId(doc.id)}
             />
           ))}
-          {documents.length === 0 && <p className="muted">Nessun documento trovato.</p>}
+          {documents.length === 0 && !askQuestion && <p className="muted">Nessun documento trovato.</p>}
         </div>
       </div>
 

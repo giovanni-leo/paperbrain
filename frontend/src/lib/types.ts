@@ -18,6 +18,13 @@ export interface Document {
   tags: Tag[];
 }
 
+export interface AskResponse {
+  answer: string;
+  documents: Document[];
+  documents_read: number;
+  scope_tags: string[];
+}
+
 export interface IndexingStatus {
   pending: number;
   done: number;

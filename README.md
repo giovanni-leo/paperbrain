@@ -17,6 +17,11 @@ flessibilità dei tag di Evernote con la solidità di Paperless-ngx.
   immagini con OCR (Tesseract, italiano/inglese/francese/tedesco, configurabile
   con `OCR_LANGUAGES`). L'estrazione gira in background a bassa priorità;
   l'indice Postgres ignora gli accenti e riconosce le varianti delle parole
+- Domande in linguaggio naturale (Invio nella barra di ricerca), es. "il numero
+  di telefono di Mario Rossi nei documenti del tag Casa": Claude individua i
+  tag e le parole da cercare, legge il testo dei documenti pertinenti e
+  risponde indicando i documenti usati. Il testo di quei documenti viene
+  inviato all'API Anthropic solo quando fai una domanda
 - Anteprima in-app per immagini e PDF, download dell'originale
 - Autenticazione HTTP Basic con un singolo utente amministratore
 
@@ -49,6 +54,9 @@ Modifica `.env`:
   DynDNS del tuo router, tipo `leo.internet-box.ch`)
 - `HTTPS_PORT`: la porta pubblica che userai (default `5000`, dato che
   80/443 sono già assegnate a un altro servizio sulla stessa rete)
+- `ANTHROPIC_API_KEY` (facoltativo): chiave API Anthropic per fare domande
+  ai documenti dalla barra di ricerca (premendo Invio). Senza chiave la
+  ricerca normale funziona comunque
 
 Poi:
 

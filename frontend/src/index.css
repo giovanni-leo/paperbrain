@@ -629,3 +629,42 @@ label {
   font-size: 12px;
   color: var(--danger);
 }
+
+/* --- Assistant answer --- */
+
+.search-hint {
+  width: 100%;
+  margin-top: -6px;
+}
+
+.answer-panel {
+  background: var(--bg-elevated);
+  border: 1px solid var(--accent);
+  border-radius: 10px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 45vh;
+  overflow-y: auto;
+  flex-shrink: 0;
+}
+
+.answer-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.answer-question {
+  flex: 1;
+  font-size: 12px;
+  font-style: italic;
+  opacity: 0.7;
+}
+
+.answer-text {
+  margin: 0;
+  white-space: pre-wrap;
+  color: var(--text-h);
+}

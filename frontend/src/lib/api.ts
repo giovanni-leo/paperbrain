@@ -1,4 +1,4 @@
-import type { Credentials, Document, IndexingStatus, Tag } from "./types";
+import type { AskResponse, Credentials, Document, IndexingStatus, Tag } from "./types";
 
 const API_BASE = "/api";
 
@@ -97,6 +97,16 @@ export const tagsApi = {
       body: JSON.stringify(payload),
     }),
   remove: (creds: Credentials, id: string) => request<void>(creds, `/tags/${id}`, { method: "DELETE" }),
+};
+
+export const askApi = {
+  config: (creds: Credentials) => request<{ enabled: boolean }>(creds, "/ask/config"),
+  ask: (creds: Credentials, question: string, tagId: string | null) =>
+    request<AskResponse>(creds, "/ask", {
+      method: "POST",
+      headers: jsonHeaders(),
+      body: JSON.stringify({ question, tag_id: tagId }),
+    }),
 };
 
 export interface ImportJobStatus {
