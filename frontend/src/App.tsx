@@ -97,6 +97,8 @@ function App() {
       <Sidebar
         tags={tags}
         activeTagId={tagId}
+        onImportClick={() => setShowImport(true)}
+        onLogout={handleLogout}
         onSelectTag={(id) => {
           setTagId(id);
           setSelectedDocId(null);
@@ -133,12 +135,6 @@ function App() {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <button className="secondary" onClick={() => setShowImport(true)}>
-            Importa ENEX
-          </button>
-          <button className="secondary" onClick={handleLogout}>
-            Esci
-          </button>
         </header>
 
         {loadError && <p className="error">{loadError}</p>}

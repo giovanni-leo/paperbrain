@@ -23,6 +23,21 @@ def _tags_by_ids(db: Session, tag_ids: list[str]) -> list[models.Tag]:
     return tags
 
 
+def _tag_and_descendant_ids(db: Session, tag_id: str) -> set[str]:
+    children_by_parent: dict[str | None, list[str]] = {}
+    for tid, pid in db.query(models.Tag.id, models.Tag.parent_id).all():
+        children_by_parent.setdefault(pid, []).append(tid)
+
+    result = {tag_id}
+    stack = [tag_id]
+    while stack:
+        for child_id in children_by_parent.get(stack.pop(), []):
+            if child_id not in result:
+                result.add(child_id)
+                stack.append(child_id)
+    return result
+
+
 @router.get("", response_model=list[schemas.DocumentOut])
 def list_documents(
     q: str | None = None,
@@ -35,7 +50,14 @@ def list_documents(
         query = query.filter(
             or_(models.Document.title.ilike(like), models.Document.original_filename.ilike(like))
         )
-    if tag_id:
+        # Searching inside a selected tag also reaches into its descendant
+        # tags — clicking the tag itself still shows only its exact
+        # documents, but typing a search should look through the whole
+        # branch, not just that one tag.
+        if tag_id:
+            tag_ids = _tag_and_descendant_ids(db, tag_id)
+            query = query.filter(models.Document.tags.any(models.Tag.id.in_(tag_ids)))
+    elif tag_id:
         query = query.filter(models.Document.tags.any(models.Tag.id == tag_id))
     return query.order_by(models.Document.created_at.desc()).all()
 

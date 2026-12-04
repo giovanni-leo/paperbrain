@@ -267,6 +267,8 @@ function TagTreeNode({
 export function Sidebar({
   tags,
   activeTagId,
+  onImportClick,
+  onLogout,
   onSelectTag,
   onCreateTag,
   onUpdateTag,
@@ -274,6 +276,8 @@ export function Sidebar({
 }: {
   tags: Tag[];
   activeTagId: string | null;
+  onImportClick: () => void;
+  onLogout: () => void;
   onSelectTag: (id: string | null) => void;
   onCreateTag: (payload: { name: string; parent_id: string | null }) => Promise<void>;
   onUpdateTag: (id: string, payload: { name?: string; parent_id?: string | null }) => Promise<void>;
@@ -282,8 +286,8 @@ export function Sidebar({
   const [filter, setFilter] = useState("");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
-  const [newTagName, setNewTagName] = useState("");
-  const [newTagParentId, setNewTagParentId] = useState<string | null>(null);
+  const [creatingNew, setCreatingNew] = useState(false);
+  const [draftName, setDraftName] = useState("");
 
   const [editingTagId, setEditingTagId] = useState<string | null>(null);
   const [editName, setEditName] = useState("");
@@ -373,6 +377,27 @@ export function Sidebar({
     moveTag(draggedId, null);
   }
 
+  async function confirmDraft() {
+    const name = draftName.trim();
+    if (!name) {
+      setCreatingNew(false);
+      setDraftName("");
+      return;
+    }
+    try {
+      await onCreateTag({ name, parent_id: null });
+      setCreatingNew(false);
+      setDraftName("");
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Impossibile creare il tag");
+    }
+  }
+
+  function cancelDraft() {
+    setCreatingNew(false);
+    setDraftName("");
+  }
+
   const edit: EditState = { editingTagId, editName, editParentId, editError };
   const actions: EditActions = {
     onStartEdit: startEdit,
@@ -397,6 +422,15 @@ export function Sidebar({
 
   return (
     <aside className="sidebar">
+      <div className="sidebar-toolbar">
+        <button type="button" className="ghost-link" onClick={onImportClick}>
+          Importa ENEX
+        </button>
+        <button type="button" className="ghost-link" onClick={onLogout}>
+          Esci
+        </button>
+      </div>
+
       <div className="sidebar-section">
         <h3>Tag</h3>
         <ul className="nav-list">
@@ -428,6 +462,31 @@ export function Sidebar({
         <p className="muted small drag-hint">Trascina un tag su un altro per renderlo figlio.</p>
 
         <div className="tag-tree">
+          {creatingNew && (
+            <div className="tag-tree-row">
+              <span className="tag-tree-toggle-spacer" />
+              <input
+                autoFocus
+                className="tag-tree-draft-input"
+                placeholder="Nome del tag…"
+                value={draftName}
+                onChange={(e) => setDraftName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    confirmDraft();
+                  } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    cancelDraft();
+                  }
+                }}
+                onBlur={() => {
+                  if (draftName.trim()) confirmDraft();
+                  else cancelDraft();
+                }}
+              />
+            </div>
+          )}
           {filteredMatches ? (
             filteredMatches.length === 0 ? (
               <p className="muted small">Nessun tag trovato.</p>
@@ -472,27 +531,11 @@ export function Sidebar({
           {roots.length === 0 && !filteredMatches && <p className="muted small">Nessun tag ancora.</p>}
         </div>
 
-        <form
-          className="new-tag-form"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const name = newTagName.trim();
-            if (name) {
-              await onCreateTag({ name, parent_id: newTagParentId });
-              setNewTagName("");
-              setNewTagParentId(null);
-            }
-          }}
-        >
-          <input
-            placeholder="Nuovo tag"
-            value={newTagName}
-            onChange={(e) => setNewTagName(e.target.value)}
-          />
-          <label className="muted small">Tag genitore (opzionale)</label>
-          <TagParentPicker tags={tags} value={newTagParentId} onChange={setNewTagParentId} />
-          <button type="submit">+ Aggiungi tag</button>
-        </form>
+        {!creatingNew && (
+          <button type="button" className="new-tag-button" onClick={() => setCreatingNew(true)}>
+            + Nuovo tag
+          </button>
+        )}
       </div>
     </aside>
   );
