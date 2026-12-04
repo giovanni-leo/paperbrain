@@ -1,7 +1,9 @@
 import base64
 import mimetypes
 import os
-from xml.etree import ElementTree as ET
+import re
+
+from lxml import etree
 
 from . import models
 from .database import SessionLocal
@@ -9,21 +11,50 @@ from .import_jobs import add_error, increment, update_job
 from .storage import file_path, save_bytes
 from .thumbnails import generate_thumbnail
 
+_TITLE_RE = re.compile(r"<title>(.*?)</title>", re.DOTALL)
+
+
+def iter_raw_notes(path: str):
+    """Yield each <note>...</note> chunk as raw text, found by scanning for
+    the literal record markers rather than requiring the whole file to be
+    well-formed XML. Real Evernote exports of large notebooks are
+    occasionally not quite well-formed (a stray "]]>" inside one note's
+    content, say) — parsing the file as a single XML document means one bad
+    note takes the rest of a multi-thousand-note export down with it.
+    Splitting on the markers first means a broken note can only break
+    itself."""
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        buffer: list[str] = []
+        in_note = False
+        for line in f:
+            stripped = line.strip()
+            if not in_note:
+                if stripped == "<note>":
+                    in_note = True
+                    buffer = [line]
+                continue
+            buffer.append(line)
+            if stripped == "</note>":
+                yield "".join(buffer)
+                in_note = False
+                buffer = []
+
 
 def count_notes(path: str) -> int:
-    count = 0
-    for _, elem in ET.iterparse(path, events=("end",)):
-        if elem.tag == "note":
-            count += 1
-            elem.clear()
-    return count
+    return sum(1 for _ in iter_raw_notes(path))
 
 
-def iter_notes(path: str):
-    for _, elem in ET.iterparse(path, events=("end",)):
-        if elem.tag == "note":
-            yield elem
-            elem.clear()
+def _parse_note(raw: str):
+    try:
+        parser = etree.XMLParser(recover=True, huge_tree=True)
+        return etree.fromstring(raw.encode("utf-8"), parser=parser)
+    except etree.XMLSyntaxError:
+        return None
+
+
+def _fallback_title(raw: str) -> str:
+    match = _TITLE_RE.search(raw)
+    return match.group(1).strip() if match else "Nota non leggibile"
 
 
 def _get_or_create_tag(db, name: str) -> models.Tag:
@@ -61,7 +92,8 @@ def run_enex_import(job_id: str, enex_path: str, tag_name: str | None) -> None:
     note's attachments become Documents tagged with that note's own Evernote
     tags (plus tag_name, if given, applied on top of everything); a note's
     text body is discarded, and a note with no attachments contributes
-    nothing."""
+    nothing. Each note is parsed independently, so one malformed note is
+    recorded as an error and skipped instead of aborting the whole import."""
     db = SessionLocal()
     try:
         tag_cache: dict[str, models.Tag] = {}
@@ -71,9 +103,14 @@ def run_enex_import(job_id: str, enex_path: str, tag_name: str | None) -> None:
         update_job(job_id, total=total, status="running")
 
         pending_commits = 0
-        for elem in iter_notes(enex_path):
+        for raw in iter_raw_notes(enex_path):
             title = "?"
             try:
+                elem = _parse_note(raw)
+                if elem is None:
+                    title = _fallback_title(raw)
+                    raise ValueError("nota XML non interpretabile (file .enex malformato in questo punto)")
+
                 title = (elem.findtext("title") or "Documento senza titolo").strip()
                 resources = elem.findall("resource")
                 note_tags = _note_tags(elem, db, tag_cache, extra_tag)
@@ -82,7 +119,7 @@ def run_enex_import(job_id: str, enex_path: str, tag_name: str | None) -> None:
                     data_el = res.find("data")
                     if data_el is None or not data_el.text:
                         continue
-                    raw = base64.b64decode(data_el.text)
+                    raw_bytes = base64.b64decode(data_el.text)
                     mime = res.findtext("mime") or "application/octet-stream"
 
                     attrs = res.find("resource-attributes")
@@ -91,7 +128,7 @@ def run_enex_import(job_id: str, enex_path: str, tag_name: str | None) -> None:
                         ext = mimetypes.guess_extension(mime) or ""
                         filename = f"{title[:40] or 'allegato'}-{i}{ext}"
 
-                    stored_filename, size, checksum = save_bytes(filename, raw)
+                    stored_filename, size, checksum = save_bytes(filename, raw_bytes)
                     thumbnail_filename = generate_thumbnail(stored_filename, mime, file_path(stored_filename))
                     doc_title = title if len(resources) == 1 else f"{title} ({i})"
                     document = models.Document(
