@@ -24,12 +24,12 @@ export function ImportEnex({
   }, []);
 
   async function handleStart() {
-    if (!file || !tag.trim()) return;
+    if (!file) return;
     setError(null);
     setStarting(true);
     setUploadPct(0);
     try {
-      const { job_id } = await importApi.startEnexImport(creds, file, tag.trim(), setUploadPct);
+      const { job_id } = await importApi.startEnexImport(creds, file, tag.trim() || undefined, setUploadPct);
       setJob({
         job_id,
         status: "pending",
@@ -70,7 +70,8 @@ export function ImportEnex({
       <p className="muted">
         Carica un file .enex esportato da Evernote (tasto destro sul notebook → Esporta notebook…).
         Ogni nota diventa una nota in Paperbrain; gli eventuali allegati diventano documenti,
-        collegati alla nota e taggati insieme ad essa.
+        collegati alla nota. I tag già presenti su ogni nota in Evernote vengono mantenuti
+        automaticamente (tag diversi per note diverse, se è così che erano organizzate).
       </p>
 
       <div className="import-form">
@@ -84,16 +85,16 @@ export function ImportEnex({
           />
         </label>
         <label>
-          Tag da applicare
+          Tag aggiuntivo (opzionale)
           <input
             type="text"
-            placeholder="es. privato"
+            placeholder="es. privato — applicato in più a tutte le note, oltre ai loro tag originali"
             value={tag}
             onChange={(e) => setTag(e.target.value)}
             disabled={!!running}
           />
         </label>
-        <button onClick={handleStart} disabled={!file || !tag.trim() || starting || !!running}>
+        <button onClick={handleStart} disabled={!file || starting || !!running}>
           {uploading ? "Caricamento in corso…" : running ? "Importazione in corso…" : "Avvia importazione"}
         </button>
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Document, Note, Notebook, Tag } from "../lib/types";
 
 function emptyDraft(notebookId: string, tagId: string): { title: string; body: string; notebookId: string; tagIds: string[]; documentIds: string[] } {
@@ -39,8 +39,10 @@ export function NotesPanel({
 }) {
   const [selectedId, setSelectedId] = useState<string | "new" | null>(null);
   const [draft, setDraft] = useState(emptyDraft(defaultNotebookId, defaultTagId));
+  const [docSearch, setDocSearch] = useState("");
 
   useEffect(() => {
+    setDocSearch("");
     if (selectedId === "new") {
       setDraft(emptyDraft(defaultNotebookId, defaultTagId));
     } else if (selectedId) {
@@ -72,6 +74,20 @@ export function NotesPanel({
         : [...prev.documentIds, id],
     }));
   }
+
+  const documentsById = useMemo(() => new Map(documents.map((d) => [d.id, d])), [documents]);
+
+  const linkedDocuments = draft.documentIds
+    .map((id) => documentsById.get(id))
+    .filter((d): d is Document => !!d);
+
+  const docSearchTrimmed = docSearch.trim().toLowerCase();
+  const docMatches = docSearchTrimmed
+    ? documents
+        .filter((d) => !draft.documentIds.includes(d.id))
+        .filter((d) => d.title.toLowerCase().includes(docSearchTrimmed))
+        .slice(0, 20)
+    : [];
 
   async function handleSave() {
     const payload = {
@@ -159,18 +175,45 @@ export function NotesPanel({
           </label>
           <label>Documenti collegati</label>
           <div className="tag-cloud">
-            {documents.map((doc) => (
+            {linkedDocuments.map((doc) => (
               <button
                 type="button"
                 key={doc.id}
-                className={"tag-chip" + (draft.documentIds.includes(doc.id) ? " active" : "")}
+                className="tag-chip active"
                 onClick={() => toggleDocument(doc.id)}
+                title="Clicca per scollegare"
               >
-                📎 {doc.title}
+                📎 {doc.title} ✕
               </button>
             ))}
-            {documents.length === 0 && <span className="muted small">Nessun documento disponibile.</span>}
+            {linkedDocuments.length === 0 && <span className="muted small">Nessun documento collegato.</span>}
           </div>
+          <input
+            type="text"
+            placeholder="Cerca un documento da collegare…"
+            value={docSearch}
+            onChange={(e) => setDocSearch(e.target.value)}
+          />
+          {docMatches.length > 0 && (
+            <div className="tag-cloud">
+              {docMatches.map((doc) => (
+                <button
+                  type="button"
+                  key={doc.id}
+                  className="tag-chip"
+                  onClick={() => {
+                    toggleDocument(doc.id);
+                    setDocSearch("");
+                  }}
+                >
+                  + 📎 {doc.title}
+                </button>
+              ))}
+            </div>
+          )}
+          {docSearchTrimmed && docMatches.length === 0 && (
+            <span className="muted small">Nessun documento trovato.</span>
+          )}
           <label>Tag</label>
           <div className="tag-cloud">
             {tags.map((tag) => (

@@ -105,16 +105,19 @@ Per esportare da Evernote: tasto destro sul notebook → **Esporta
 notebook...** → formato **Evernote XML Format (.enex)**.
 
 Ogni nota del file `.enex` diventa una nota in Paperbrain (titolo + testo);
-ogni allegato diventa un documento separato, collegato alla nota e taggato
-insieme ad essa con il tag scelto. Nessun contenuto viene scartato: se una
-nota ha più allegati, la nota resta collegata a tutti.
+ogni allegato diventa un documento separato, collegato alla nota. Nessun
+contenuto viene scartato: se una nota ha più allegati, la nota resta
+collegata a tutti. I tag che ogni nota aveva già in Evernote vengono
+mantenuti (note diverse possono avere tag diversi); è possibile indicare
+anche un tag aggiuntivo da applicare, in più, a tutto quanto importato.
 
 ### Opzione 1 — direttamente dall'app (consigliata)
 
-Scheda **Import ENEX** nell'interfaccia: scegli il file `.enex` e il tag da
-applicare, poi avvia l'importazione. L'elaborazione avviene in background
-(serve per export grandi, anche di migliaia di note) e la pagina mostra
-l'avanzamento in tempo reale, con il conteggio di note/documenti creati ed
+Scheda **Import ENEX** nell'interfaccia: scegli il file `.enex` ed
+eventualmente un tag aggiuntivo, poi avvia l'importazione. L'elaborazione
+avviene in background (serve per export grandi, anche di migliaia di note)
+e la pagina mostra l'avanzamento in tempo reale — sia del caricamento del
+file sia dell'elaborazione — con il conteggio di note/documenti creati ed
 eventuali errori per singola nota (l'importazione prosegue comunque sul
 resto del file).
 
@@ -127,7 +130,7 @@ pip install requests
 python3 scripts/import_evernote.py privato.enex \
   --url https://leo.internet-box.ch:5000 \
   --username admin --password '...' \
-  --tag privato
+  --tag privato  # opzionale: tag in più, oltre a quelli già sulle note
 ```
 
 Aggiungi `--dry-run` per vedere cosa verrebbe importato senza caricare

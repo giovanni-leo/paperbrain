@@ -9,9 +9,11 @@ Usage:
         --tag privato
 
 For each note in the .enex file:
-  - every attachment becomes a Document, tagged with --tag
-  - the note's text becomes a Note, tagged with --tag and linked to all of
-    its attachments (if any)
+  - every attachment becomes a Document
+  - the note's text becomes a Note, linked to all of its attachments (if any)
+  - tags already present on the note in Evernote are kept (different notes
+    can have different tags); --tag, if given, is an extra tag applied to
+    everything on top of those
 
 Add --dry-run to see what would happen without uploading anything, and
 --insecure (default: on) controls whether to verify Paperbrain's TLS
@@ -58,27 +60,40 @@ def strip_enml(content: str) -> str:
     return "\n".join(result).strip()
 
 
-def get_or_create_tag(base_url, auth, verify, name):
+def get_or_create_tag(base_url, auth, verify, name, cache):
+    if name in cache:
+        return cache[name]
     r = requests.get(f"{base_url}/api/tags", auth=auth, verify=verify)
     r.raise_for_status()
     for tag in r.json():
         if tag["name"] == name:
+            cache[name] = tag["id"]
             return tag["id"]
     r = requests.post(f"{base_url}/api/tags", auth=auth, verify=verify, json={"name": name})
     r.raise_for_status()
-    return r.json()["id"]
+    tag_id = r.json()["id"]
+    cache[name] = tag_id
+    return tag_id
 
 
-def upload_document(base_url, auth, verify, filename, content_bytes, mime_type, title, tag_id):
+def note_tag_ids(note, base_url, auth, verify, cache, extra_tag_id):
+    names = [t.text.strip() for t in note.findall("tag") if t.text and t.text.strip()]
+    tag_ids = {get_or_create_tag(base_url, auth, verify, name, cache) for name in names}
+    if extra_tag_id:
+        tag_ids.add(extra_tag_id)
+    return list(tag_ids)
+
+
+def upload_document(base_url, auth, verify, filename, content_bytes, mime_type, title, tag_ids):
     files = {"file": (filename, content_bytes, mime_type)}
-    data = {"title": title, "tag_ids": tag_id}
+    data = {"title": title, "tag_ids": ",".join(tag_ids)}
     r = requests.post(f"{base_url}/api/documents", auth=auth, verify=verify, files=files, data=data)
     r.raise_for_status()
     return r.json()
 
 
-def create_note(base_url, auth, verify, title, body, tag_id, document_ids=None):
-    payload = {"title": title, "body": body, "tag_ids": [tag_id]}
+def create_note(base_url, auth, verify, title, body, tag_ids, document_ids=None):
+    payload = {"title": title, "body": body, "tag_ids": tag_ids}
     if document_ids:
         payload["document_ids"] = document_ids
     r = requests.post(f"{base_url}/api/notes", auth=auth, verify=verify, json=payload)
@@ -92,7 +107,11 @@ def main():
     parser.add_argument("--url", required=True, help="Paperbrain base URL, e.g. https://leo.internet-box.ch:5000")
     parser.add_argument("--username", required=True)
     parser.add_argument("--password", required=True)
-    parser.add_argument("--tag", required=True, help='Tag to apply to everything imported, e.g. "privato"')
+    parser.add_argument(
+        "--tag",
+        default=None,
+        help='Extra tag applied to everything imported, on top of each note\'s own Evernote tags, e.g. "privato"',
+    )
     parser.add_argument(
         "--verify-tls",
         action="store_true",
@@ -108,11 +127,14 @@ def main():
     notes = tree.getroot().findall("note")
     print(f"Trovate {len(notes)} note in {args.enex_file}")
 
+    tag_cache = {}
     if args.dry_run:
-        tag_id = None
+        extra_tag_id = None
+    elif args.tag:
+        extra_tag_id = get_or_create_tag(args.url, auth, verify, args.tag, tag_cache)
+        print(f"Tag '{args.tag}' pronto (id={extra_tag_id})")
     else:
-        tag_id = get_or_create_tag(args.url, auth, verify, args.tag)
-        print(f"Tag '{args.tag}' pronto (id={tag_id})")
+        extra_tag_id = None
 
     for i, note in enumerate(notes, 1):
         title = (note.findtext("title") or f"Nota senza titolo {i}").strip()
@@ -123,6 +145,8 @@ def main():
 
         if args.dry_run:
             continue
+
+        tag_ids = note_tag_ids(note, args.url, auth, verify, tag_cache, extra_tag_id)
 
         uploaded_doc_ids = []
         for j, res in enumerate(resources, 1):
@@ -139,11 +163,11 @@ def main():
                 filename = f"{title[:40] or 'allegato'}-{j}{ext}"
 
             doc_title = title if len(resources) == 1 else f"{title} ({j})"
-            doc = upload_document(args.url, auth, verify, filename, raw, mime, doc_title, tag_id)
+            doc = upload_document(args.url, auth, verify, filename, raw, mime, doc_title, tag_ids)
             print(f"    -> documento caricato: {doc['id']} ({filename})")
             uploaded_doc_ids.append(doc["id"])
 
-        create_note(args.url, auth, verify, title, body, tag_id, document_ids=uploaded_doc_ids)
+        create_note(args.url, auth, verify, title, body, tag_ids, document_ids=uploaded_doc_ids)
         print("    -> nota creata")
 
     print("Fatto." if not args.dry_run else "Dry-run completato, nessuna modifica effettuata.")

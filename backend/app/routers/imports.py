@@ -16,7 +16,7 @@ IMPORTS_DIR = os.path.join(settings.upload_dir, "_imports")
 def start_enex_import(
     background_tasks: BackgroundTasks,
     file: UploadFile = File(...),
-    tag: str = Form(...),
+    tag: str | None = Form(None),
 ):
     os.makedirs(IMPORTS_DIR, exist_ok=True)
 

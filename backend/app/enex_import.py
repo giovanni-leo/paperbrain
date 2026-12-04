@@ -61,14 +61,35 @@ def _get_or_create_tag(db, name: str) -> models.Tag:
     return tag
 
 
-def run_enex_import(job_id: str, enex_path: str, tag_name: str) -> None:
+def _get_or_create_tag_cached(db, cache: dict[str, models.Tag], name: str) -> models.Tag:
+    tag = cache.get(name)
+    if tag is None:
+        tag = _get_or_create_tag(db, name)
+        cache[name] = tag
+    return tag
+
+
+def _note_tags(elem, db, cache: dict[str, models.Tag], extra_tag: models.Tag | None) -> list[models.Tag]:
+    """Evernote notes carry their own <tag> elements; use those (each note can
+    have different tags), plus the optional single tag applied to the whole
+    import, if given."""
+    names = [t.text.strip() for t in elem.findall("tag") if t.text and t.text.strip()]
+    result = {name: _get_or_create_tag_cached(db, cache, name) for name in names}
+    if extra_tag is not None:
+        result[extra_tag.name] = extra_tag
+    return list(result.values())
+
+
+def run_enex_import(job_id: str, enex_path: str, tag_name: str | None) -> None:
     """Runs in a background thread. Every Evernote note becomes a Paperbrain
     Note (title + text), and every attachment becomes a Document; when a note
     has attachments, the Note stays and is linked to all of them, so nothing
-    is lost."""
+    is lost. Each note's own Evernote tags are preserved; tag_name, if given,
+    is an extra tag applied on top of those for the whole import."""
     db = SessionLocal()
     try:
-        tag = _get_or_create_tag(db, tag_name)
+        tag_cache: dict[str, models.Tag] = {}
+        extra_tag = _get_or_create_tag_cached(db, tag_cache, tag_name) if tag_name else None
 
         total = count_notes(enex_path)
         update_job(job_id, total=total, status="running")
@@ -79,6 +100,7 @@ def run_enex_import(job_id: str, enex_path: str, tag_name: str) -> None:
             try:
                 title = (elem.findtext("title") or "Nota senza titolo").strip()
                 resources = elem.findall("resource")
+                note_tags = _note_tags(elem, db, tag_cache, extra_tag)
 
                 documents = []
                 for i, res in enumerate(resources, 1):
@@ -103,14 +125,14 @@ def run_enex_import(job_id: str, enex_path: str, tag_name: str) -> None:
                         mime_type=mime,
                         file_size=size,
                         checksum=checksum,
-                        tags=[tag],
+                        tags=note_tags,
                     )
                     db.add(document)
                     documents.append(document)
                     increment(job_id, documents_created=1)
 
                 body = strip_enml(elem.findtext("content") or "")
-                note = models.Note(title=title, body=body, tags=[tag], documents=documents)
+                note = models.Note(title=title, body=body, tags=note_tags, documents=documents)
                 db.add(note)
                 increment(job_id, notes_created=1)
 
