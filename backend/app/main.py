@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .database import Base, engine
-from .routers import documents, imports, notebooks, notes, tags
+from .routers import documents, imports, notes, tags
 from .storage import ensure_upload_dir
 
 app = FastAPI(title="Paperbrain", version="0.1.0")
@@ -31,6 +31,5 @@ def health() -> dict[str, str]:
 
 app.include_router(documents.router)
 app.include_router(tags.router)
-app.include_router(notebooks.router)
 app.include_router(notes.router)
 app.include_router(imports.router)

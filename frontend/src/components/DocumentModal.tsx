@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import type { Credentials, Document, Notebook, Tag } from "../lib/types";
+import type { Credentials, Document, Tag } from "../lib/types";
 
 export function DocumentModal({
   doc,
-  notebooks,
   tags,
   creds,
   fileUrl,
@@ -12,17 +11,16 @@ export function DocumentModal({
   onDelete,
 }: {
   doc: Document;
-  notebooks: Notebook[];
   tags: Tag[];
   creds: Credentials;
   fileUrl: string;
   onClose: () => void;
-  onSave: (payload: { title?: string; notebook_id?: string | null; tag_ids?: string[] }) => Promise<void>;
+  onSave: (payload: { title?: string; tag_ids?: string[] }) => Promise<void>;
   onDelete: () => Promise<void>;
 }) {
   const [title, setTitle] = useState(doc.title);
-  const [notebookId, setNotebookId] = useState(doc.notebook_id ?? "");
   const [tagIds, setTagIds] = useState<string[]>(doc.tags.map((t) => t.id));
+  const [tagSearch, setTagSearch] = useState("");
   const [saving, setSaving] = useState(false);
 
   const isImage = doc.mime_type.startsWith("image/");
@@ -49,7 +47,7 @@ export function DocumentModal({
   async function handleSave() {
     setSaving(true);
     try {
-      await onSave({ title, notebook_id: notebookId || null, tag_ids: tagIds });
+      await onSave({ title, tag_ids: tagIds });
       onClose();
     } finally {
       setSaving(false);
@@ -59,6 +57,12 @@ export function DocumentModal({
   function toggleTag(id: string) {
     setTagIds((prev) => (prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id]));
   }
+
+  const linkedTags = tagIds.map((id) => tags.find((t) => t.id === id)).filter((t): t is Tag => !!t);
+  const tagSearchTrimmed = tagSearch.trim().toLowerCase();
+  const tagMatches = tagSearchTrimmed
+    ? tags.filter((t) => !tagIds.includes(t.id) && t.name.toLowerCase().includes(tagSearchTrimmed)).slice(0, 20)
+    : [];
 
   return (
     <div className="modal-backdrop" onClick={onClose}>
@@ -76,31 +80,38 @@ export function DocumentModal({
             </label>
             <p className="muted small">{doc.original_filename}</p>
 
-            <label>
-              Notebook
-              <select value={notebookId} onChange={(e) => setNotebookId(e.target.value)}>
-                <option value="">— nessuno —</option>
-                {notebooks.map((nb) => (
-                  <option key={nb.id} value={nb.id}>
-                    {nb.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
             <label>Tag</label>
             <div className="tag-cloud">
-              {tags.map((tag) => (
-                <button
-                  type="button"
-                  key={tag.id}
-                  className={"tag-chip" + (tagIds.includes(tag.id) ? " active" : "")}
-                  onClick={() => toggleTag(tag.id)}
-                >
-                  {tag.name}
+              {linkedTags.map((tag) => (
+                <button type="button" key={tag.id} className="tag-chip active" onClick={() => toggleTag(tag.id)}>
+                  {tag.name} ✕
                 </button>
               ))}
+              {linkedTags.length === 0 && <span className="muted small">Nessun tag.</span>}
             </div>
+            <input
+              type="text"
+              placeholder="Cerca un tag da aggiungere…"
+              value={tagSearch}
+              onChange={(e) => setTagSearch(e.target.value)}
+            />
+            {tagMatches.length > 0 && (
+              <div className="tag-cloud">
+                {tagMatches.map((tag) => (
+                  <button
+                    type="button"
+                    key={tag.id}
+                    className="tag-chip"
+                    onClick={() => {
+                      toggleTag(tag.id);
+                      setTagSearch("");
+                    }}
+                  >
+                    + {tag.name}
+                  </button>
+                ))}
+              </div>
+            )}
 
             <div className="modal-actions">
               <a className="button secondary" href={fileUrl} target="_blank" rel="noreferrer">

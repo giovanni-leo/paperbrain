@@ -34,7 +34,6 @@ def _documents_by_ids(db: Session, document_ids: list[str]) -> list[models.Docum
 def list_notes(
     q: str | None = None,
     tag_id: str | None = None,
-    notebook_id: str | None = None,
     db: Session = Depends(get_db),
 ):
     query = db.query(models.Note)
@@ -43,22 +42,17 @@ def list_notes(
         query = query.filter((models.Note.title.ilike(like)) | (models.Note.body.ilike(like)))
     if tag_id:
         query = query.filter(models.Note.tags.any(models.Tag.id == tag_id))
-    if notebook_id:
-        query = query.filter(models.Note.notebook_id == notebook_id)
     return query.order_by(models.Note.updated_at.desc()).all()
 
 
 @router.post("", response_model=schemas.NoteOut, status_code=201)
 def create_note(payload: schemas.NoteCreate, db: Session = Depends(get_db)):
-    if payload.notebook_id and not db.get(models.Notebook, payload.notebook_id):
-        raise HTTPException(status_code=404, detail="Notebook not found")
     if payload.document_id and not db.get(models.Document, payload.document_id):
         raise HTTPException(status_code=404, detail="Document not found")
 
     note = models.Note(
         title=payload.title,
         body=payload.body,
-        notebook_id=payload.notebook_id,
         document_id=payload.document_id,
         tags=_tags_by_ids(db, payload.tag_ids),
         documents=_documents_by_ids(db, payload.document_ids),
@@ -87,10 +81,6 @@ def update_note(note_id: str, payload: schemas.NoteUpdate, db: Session = Depends
         note.title = payload.title
     if payload.body is not None:
         note.body = payload.body
-    if payload.notebook_id is not None:
-        if payload.notebook_id and not db.get(models.Notebook, payload.notebook_id):
-            raise HTTPException(status_code=404, detail="Notebook not found")
-        note.notebook_id = payload.notebook_id or None
     if payload.document_id is not None:
         if payload.document_id and not db.get(models.Document, payload.document_id):
             raise HTTPException(status_code=404, detail="Document not found")

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, documentsApi, notebooksApi, notesApi, tagsApi } from "./lib/api";
-import type { Credentials, Document, Note, Notebook, Tag } from "./lib/types";
+import { ApiError, documentsApi, notesApi, tagsApi } from "./lib/api";
+import type { Credentials, Document, Note, Tag } from "./lib/types";
 import { Login } from "./components/Login";
 import { Sidebar } from "./components/Sidebar";
 import { UploadDropzone } from "./components/UploadDropzone";
@@ -23,10 +23,8 @@ function App() {
   const [view, setView] = useState<View>("documents");
   const [documents, setDocuments] = useState<Document[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
-  const [notebooks, setNotebooks] = useState<Notebook[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
 
-  const [notebookId, setNotebookId] = useState<string | null>(null);
   const [tagId, setTagId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
 
@@ -37,22 +35,20 @@ function App() {
   const refreshAll = useCallback(
     async (c: Credentials) => {
       try {
-        const [docs, nts, nbs, tgs] = await Promise.all([
-          documentsApi.list(c, { q: search || undefined, tagId: tagId ?? undefined, notebookId: notebookId ?? undefined }),
-          notesApi.list(c, { q: search || undefined, tagId: tagId ?? undefined, notebookId: notebookId ?? undefined }),
-          notebooksApi.list(c),
+        const [docs, nts, tgs] = await Promise.all([
+          documentsApi.list(c, { q: search || undefined, tagId: tagId ?? undefined }),
+          notesApi.list(c, { q: search || undefined, tagId: tagId ?? undefined }),
           tagsApi.list(c),
         ]);
         setDocuments(docs);
         setNotes(nts);
-        setNotebooks(nbs);
         setTags(tgs);
         setLoadError(null);
       } catch (err) {
         if (err instanceof ApiError) setLoadError(err.message);
       }
     },
-    [search, tagId, notebookId],
+    [search, tagId],
   );
 
   useEffect(() => {
@@ -81,7 +77,6 @@ function App() {
     try {
       for (const file of Array.from(files)) {
         await documentsApi.upload(creds, file, {
-          notebookId: notebookId ?? undefined,
           tagIds: tagId ? [tagId] : undefined,
         });
       }
@@ -98,26 +93,28 @@ function App() {
   return (
     <div className="app-shell">
       <Sidebar
-        notebooks={notebooks}
         tags={tags}
-        activeNotebookId={notebookId}
         activeTagId={tagId}
-        onSelectNotebook={setNotebookId}
         onSelectTag={setTagId}
-        onCreateNotebook={async (name) => {
+        onCreateTag={async (payload) => {
           try {
-            await notebooksApi.create(creds, name);
-            await refreshAll(creds);
-          } catch (err) {
-            alert(err instanceof ApiError ? err.message : "Impossibile creare il notebook");
-          }
-        }}
-        onCreateTag={async (name) => {
-          try {
-            await tagsApi.create(creds, name);
+            await tagsApi.create(creds, payload);
             await refreshAll(creds);
           } catch (err) {
             alert(err instanceof ApiError ? err.message : "Impossibile creare il tag");
+          }
+        }}
+        onUpdateTag={async (id, payload) => {
+          await tagsApi.update(creds, id, payload);
+          await refreshAll(creds);
+        }}
+        onDeleteTag={async (id) => {
+          try {
+            await tagsApi.remove(creds, id);
+            if (tagId === id) setTagId(null);
+            await refreshAll(creds);
+          } catch (err) {
+            alert(err instanceof ApiError ? err.message : "Impossibile eliminare il tag");
           }
         }}
       />
@@ -165,10 +162,8 @@ function App() {
         {view === "notes" && (
           <NotesPanel
             notes={notes}
-            notebooks={notebooks}
             tags={tags}
             documents={documents}
-            defaultNotebookId={notebookId ?? ""}
             defaultTagId={tagId ?? ""}
             onCreate={async (payload) => {
               await notesApi.create(creds, payload);
@@ -194,7 +189,6 @@ function App() {
       {openDoc && (
         <DocumentModal
           doc={openDoc}
-          notebooks={notebooks}
           tags={tags}
           creds={creds}
           fileUrl={documentsApi.fileUrl(openDoc.id)}

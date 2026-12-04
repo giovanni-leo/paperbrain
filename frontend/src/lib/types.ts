@@ -2,13 +2,8 @@ export interface Tag {
   id: string;
   name: string;
   color: string | null;
-}
-
-export interface Notebook {
-  id: string;
-  name: string;
-  description: string | null;
-  created_at: string;
+  parent_id: string | null;
+  item_count: number;
 }
 
 export interface Document {
@@ -17,7 +12,6 @@ export interface Document {
   original_filename: string;
   mime_type: string;
   file_size: number;
-  notebook_id: string | null;
   created_at: string;
   updated_at: string;
   tags: Tag[];
@@ -27,7 +21,6 @@ export interface Note {
   id: string;
   title: string;
   body: string;
-  notebook_id: string | null;
   document_id: string | null;
   created_at: string;
   updated_at: string;

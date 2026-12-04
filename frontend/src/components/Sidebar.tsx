@@ -1,108 +1,396 @@
-import { useState } from "react";
-import type { Notebook, Tag } from "../lib/types";
+import { useMemo, useState } from "react";
+import type { Tag } from "../lib/types";
+
+function TagParentPicker({
+  tags,
+  value,
+  excludeId,
+  onChange,
+}: {
+  tags: Tag[];
+  value: string | null;
+  excludeId?: string;
+  onChange: (id: string | null) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const selected = value ? tags.find((t) => t.id === value) ?? null : null;
+  const trimmed = query.trim().toLowerCase();
+  const matches = trimmed
+    ? tags.filter((t) => t.id !== excludeId && t.name.toLowerCase().includes(trimmed)).slice(0, 20)
+    : [];
+
+  if (selected) {
+    return (
+      <div className="tag-cloud">
+        <button type="button" className="tag-chip active" onClick={() => onChange(null)}>
+          {selected.name} ✕
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <input
+        placeholder="Cerca tag genitore… (vuoto = nessuno)"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      {matches.length > 0 && (
+        <div className="tag-cloud">
+          {matches.map((t) => (
+            <button
+              type="button"
+              key={t.id}
+              className="tag-chip"
+              onClick={() => {
+                onChange(t.id);
+                setQuery("");
+              }}
+            >
+              {t.name}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+interface EditState {
+  editingTagId: string | null;
+  editName: string;
+  editParentId: string | null;
+  editError: string | null;
+}
+
+interface EditActions {
+  onStartEdit: (tag: Tag) => void;
+  onCancelEdit: () => void;
+  onEditNameChange: (name: string) => void;
+  onEditParentChange: (id: string | null) => void;
+  onSaveEdit: () => void;
+  onDeleteTag: (id: string) => void;
+}
+
+function TagRow({
+  tag,
+  depth,
+  hasChildren,
+  isExpanded,
+  onToggleExpand,
+  activeTagId,
+  edit,
+  actions,
+  tags,
+  onSelectTag,
+}: {
+  tag: Tag;
+  depth: number;
+  hasChildren: boolean;
+  isExpanded: boolean;
+  onToggleExpand: (id: string) => void;
+  activeTagId: string | null;
+  edit: EditState;
+  actions: EditActions;
+  tags: Tag[];
+  onSelectTag: (id: string) => void;
+}) {
+  const isEditing = edit.editingTagId === tag.id;
+
+  if (isEditing) {
+    return (
+      <div className="tag-edit-form" style={{ marginLeft: depth * 14 }}>
+        <input value={edit.editName} onChange={(e) => actions.onEditNameChange(e.target.value)} />
+        <label className="muted small">Tag genitore</label>
+        <TagParentPicker
+          tags={tags}
+          value={edit.editParentId}
+          excludeId={tag.id}
+          onChange={actions.onEditParentChange}
+        />
+        {edit.editError && <p className="error small">{edit.editError}</p>}
+        <div className="modal-actions">
+          <button type="button" className="secondary" onClick={actions.onCancelEdit}>
+            Annulla
+          </button>
+          <button
+            type="button"
+            className="danger"
+            onClick={() => {
+              if (confirm(`Eliminare il tag "${tag.name}"?`)) actions.onDeleteTag(tag.id);
+            }}
+          >
+            Elimina
+          </button>
+          <button type="button" onClick={actions.onSaveEdit}>
+            Salva
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="tag-tree-row" style={{ paddingLeft: depth * 14 }}>
+      {hasChildren ? (
+        <button
+          type="button"
+          className="tag-tree-toggle"
+          onClick={() => onToggleExpand(tag.id)}
+          aria-label={isExpanded ? "Comprimi" : "Espandi"}
+        >
+          {isExpanded ? "▾" : "▸"}
+        </button>
+      ) : (
+        <span className="tag-tree-toggle-spacer" />
+      )}
+      <button
+        type="button"
+        className={"tag-tree-label" + (activeTagId === tag.id ? " active" : "")}
+        onClick={() => onSelectTag(tag.id)}
+        title={tag.name}
+      >
+        {tag.name} <span className="muted small">({tag.item_count})</span>
+      </button>
+      <button type="button" className="tag-tree-edit" onClick={() => actions.onStartEdit(tag)} title="Modifica tag">
+        ✎
+      </button>
+    </div>
+  );
+}
+
+function TagTreeNode({
+  tag,
+  depth,
+  childrenByParent,
+  expanded,
+  activeTagId,
+  edit,
+  actions,
+  tags,
+  onToggleExpand,
+  onSelectTag,
+}: {
+  tag: Tag;
+  depth: number;
+  childrenByParent: Map<string | null, Tag[]>;
+  expanded: Set<string>;
+  activeTagId: string | null;
+  edit: EditState;
+  actions: EditActions;
+  tags: Tag[];
+  onToggleExpand: (id: string) => void;
+  onSelectTag: (id: string) => void;
+}) {
+  const children = childrenByParent.get(tag.id) ?? [];
+  const isExpanded = expanded.has(tag.id);
+
+  return (
+    <div>
+      <TagRow
+        tag={tag}
+        depth={depth}
+        hasChildren={children.length > 0}
+        isExpanded={isExpanded}
+        onToggleExpand={onToggleExpand}
+        activeTagId={activeTagId}
+        edit={edit}
+        actions={actions}
+        tags={tags}
+        onSelectTag={onSelectTag}
+      />
+      {isExpanded &&
+        children.map((child) => (
+          <TagTreeNode
+            key={child.id}
+            tag={child}
+            depth={depth + 1}
+            childrenByParent={childrenByParent}
+            expanded={expanded}
+            activeTagId={activeTagId}
+            edit={edit}
+            actions={actions}
+            tags={tags}
+            onToggleExpand={onToggleExpand}
+            onSelectTag={onSelectTag}
+          />
+        ))}
+    </div>
+  );
+}
 
 export function Sidebar({
-  notebooks,
   tags,
-  activeNotebookId,
   activeTagId,
-  onSelectNotebook,
   onSelectTag,
-  onCreateNotebook,
   onCreateTag,
+  onUpdateTag,
+  onDeleteTag,
 }: {
-  notebooks: Notebook[];
   tags: Tag[];
-  activeNotebookId: string | null;
   activeTagId: string | null;
-  onSelectNotebook: (id: string | null) => void;
   onSelectTag: (id: string | null) => void;
-  onCreateNotebook: (name: string) => Promise<void>;
-  onCreateTag: (name: string) => Promise<void>;
+  onCreateTag: (payload: { name: string; parent_id: string | null }) => Promise<void>;
+  onUpdateTag: (id: string, payload: { name?: string; parent_id?: string | null }) => Promise<void>;
+  onDeleteTag: (id: string) => Promise<void>;
 }) {
-  const [newNotebook, setNewNotebook] = useState("");
-  const [newTag, setNewTag] = useState("");
+  const [filter, setFilter] = useState("");
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+
+  const [newTagName, setNewTagName] = useState("");
+  const [newTagParentId, setNewTagParentId] = useState<string | null>(null);
+
+  const [editingTagId, setEditingTagId] = useState<string | null>(null);
+  const [editName, setEditName] = useState("");
+  const [editParentId, setEditParentId] = useState<string | null>(null);
+  const [editError, setEditError] = useState<string | null>(null);
+
+  const childrenByParent = useMemo(() => {
+    const map = new Map<string | null, Tag[]>();
+    for (const tag of tags) {
+      const key = tag.parent_id ?? null;
+      const list = map.get(key) ?? [];
+      list.push(tag);
+      map.set(key, list);
+    }
+    return map;
+  }, [tags]);
+
+  const roots = childrenByParent.get(null) ?? [];
+
+  const filterTrimmed = filter.trim().toLowerCase();
+  const filteredMatches = filterTrimmed
+    ? tags.filter((t) => t.name.toLowerCase().includes(filterTrimmed))
+    : null;
+
+  function toggleExpand(id: string) {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  function startEdit(tag: Tag) {
+    setEditingTagId(tag.id);
+    setEditName(tag.name);
+    setEditParentId(tag.parent_id);
+    setEditError(null);
+  }
+
+  function cancelEdit() {
+    setEditingTagId(null);
+    setEditError(null);
+  }
+
+  async function saveEdit() {
+    if (!editingTagId) return;
+    try {
+      await onUpdateTag(editingTagId, { name: editName.trim(), parent_id: editParentId });
+      setEditingTagId(null);
+      setEditError(null);
+    } catch (err) {
+      setEditError(err instanceof Error ? err.message : "Impossibile salvare il tag");
+    }
+  }
+
+  async function handleDeleteTag(id: string) {
+    await onDeleteTag(id);
+    setEditingTagId(null);
+  }
+
+  const edit: EditState = { editingTagId, editName, editParentId, editError };
+  const actions: EditActions = {
+    onStartEdit: startEdit,
+    onCancelEdit: cancelEdit,
+    onEditNameChange: setEditName,
+    onEditParentChange: setEditParentId,
+    onSaveEdit: saveEdit,
+    onDeleteTag: handleDeleteTag,
+  };
 
   return (
     <aside className="sidebar">
       <div className="sidebar-section">
-        <h3>Notebook</h3>
+        <h3>Tag</h3>
         <ul className="nav-list">
           <li>
-            <button
-              className={activeNotebookId === null ? "active" : ""}
-              onClick={() => onSelectNotebook(null)}
-            >
+            <button className={activeTagId === null ? "active" : ""} onClick={() => onSelectTag(null)}>
               Tutti i documenti
             </button>
           </li>
-          {notebooks.map((nb) => (
-            <li key={nb.id}>
-              <button
-                className={activeNotebookId === nb.id ? "active" : ""}
-                onClick={() => onSelectNotebook(nb.id)}
-              >
-                {nb.name}
-              </button>
-            </li>
-          ))}
         </ul>
-        <form
-          className="inline-add"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            const name = newNotebook.trim();
-            if (name) {
-              await onCreateNotebook(name);
-              setNewNotebook("");
-            }
-          }}
-        >
-          <input
-            placeholder="Nuovo notebook"
-            value={newNotebook}
-            onChange={(e) => setNewNotebook(e.target.value)}
-          />
-          <button type="submit">+</button>
-        </form>
-      </div>
 
-      <div className="sidebar-section">
-        <h3>Tag</h3>
-        <div className="tag-cloud">
-          <button
-            className={"tag-chip" + (activeTagId === null ? " active" : "")}
-            onClick={() => onSelectTag(null)}
-          >
-            Tutti
-          </button>
-          {tags.map((tag) => (
-            <button
-              key={tag.id}
-              className={"tag-chip" + (activeTagId === tag.id ? " active" : "")}
-              onClick={() => onSelectTag(tag.id)}
-            >
-              {tag.name}
-            </button>
-          ))}
+        <input
+          className="tag-filter-input"
+          placeholder="Trova tag…"
+          value={filter}
+          onChange={(e) => setFilter(e.target.value)}
+        />
+
+        <div className="tag-tree">
+          {filteredMatches ? (
+            filteredMatches.length === 0 ? (
+              <p className="muted small">Nessun tag trovato.</p>
+            ) : (
+              filteredMatches.map((tag) => (
+                <TagRow
+                  key={tag.id}
+                  tag={tag}
+                  depth={0}
+                  hasChildren={false}
+                  isExpanded={false}
+                  onToggleExpand={() => {}}
+                  activeTagId={activeTagId}
+                  edit={edit}
+                  actions={actions}
+                  tags={tags}
+                  onSelectTag={onSelectTag}
+                />
+              ))
+            )
+          ) : (
+            roots.map((tag) => (
+              <TagTreeNode
+                key={tag.id}
+                tag={tag}
+                depth={0}
+                childrenByParent={childrenByParent}
+                expanded={expanded}
+                activeTagId={activeTagId}
+                edit={edit}
+                actions={actions}
+                tags={tags}
+                onToggleExpand={toggleExpand}
+                onSelectTag={onSelectTag}
+              />
+            ))
+          )}
+          {roots.length === 0 && !filteredMatches && <p className="muted small">Nessun tag ancora.</p>}
         </div>
+
         <form
-          className="inline-add"
+          className="new-tag-form"
           onSubmit={async (e) => {
             e.preventDefault();
-            const name = newTag.trim();
+            const name = newTagName.trim();
             if (name) {
-              await onCreateTag(name);
-              setNewTag("");
+              await onCreateTag({ name, parent_id: newTagParentId });
+              setNewTagName("");
+              setNewTagParentId(null);
             }
           }}
         >
           <input
             placeholder="Nuovo tag"
-            value={newTag}
-            onChange={(e) => setNewTag(e.target.value)}
+            value={newTagName}
+            onChange={(e) => setNewTagName(e.target.value)}
           />
-          <button type="submit">+</button>
+          <label className="muted small">Tag genitore (opzionale)</label>
+          <TagParentPicker tags={tags} value={newTagParentId} onChange={setNewTagParentId} />
+          <button type="submit">+ Aggiungi tag</button>
         </form>
       </div>
     </aside>

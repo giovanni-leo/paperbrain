@@ -1,4 +1,4 @@
-import type { Credentials, Document, Note, Notebook, Tag } from "./types";
+import type { Credentials, Document, Note, Tag } from "./types";
 
 const API_BASE = "/api";
 
@@ -51,31 +51,21 @@ export async function checkAuth(creds: Credentials): Promise<void> {
 }
 
 export const documentsApi = {
-  list: (creds: Credentials, params?: { q?: string; tagId?: string; notebookId?: string }) => {
+  list: (creds: Credentials, params?: { q?: string; tagId?: string }) => {
     const search = new URLSearchParams();
     if (params?.q) search.set("q", params.q);
     if (params?.tagId) search.set("tag_id", params.tagId);
-    if (params?.notebookId) search.set("notebook_id", params.notebookId);
     const qs = search.toString();
     return request<Document[]>(creds, `/documents${qs ? `?${qs}` : ""}`);
   },
-  upload: (
-    creds: Credentials,
-    file: File,
-    meta: { title?: string; notebookId?: string; tagIds?: string[] },
-  ) => {
+  upload: (creds: Credentials, file: File, meta: { title?: string; tagIds?: string[] }) => {
     const form = new FormData();
     form.append("file", file);
     if (meta.title) form.append("title", meta.title);
-    if (meta.notebookId) form.append("notebook_id", meta.notebookId);
     if (meta.tagIds?.length) form.append("tag_ids", meta.tagIds.join(","));
     return request<Document>(creds, "/documents", { method: "POST", body: form });
   },
-  update: (
-    creds: Credentials,
-    id: string,
-    payload: { title?: string; notebook_id?: string | null; tag_ids?: string[] },
-  ) =>
+  update: (creds: Credentials, id: string, payload: { title?: string; tag_ids?: string[] }) =>
     request<Document>(creds, `/documents/${id}`, {
       method: "PATCH",
       headers: jsonHeaders(),
@@ -88,33 +78,30 @@ export const documentsApi = {
 
 export const tagsApi = {
   list: (creds: Credentials) => request<Tag[]>(creds, "/tags"),
-  create: (creds: Credentials, name: string) =>
+  create: (creds: Credentials, payload: { name: string; parent_id?: string | null; color?: string | null }) =>
     request<Tag>(creds, "/tags", {
       method: "POST",
       headers: jsonHeaders(),
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(payload),
+    }),
+  update: (
+    creds: Credentials,
+    id: string,
+    payload: Partial<{ name: string; parent_id: string | null; color: string | null }>,
+  ) =>
+    request<Tag>(creds, `/tags/${id}`, {
+      method: "PATCH",
+      headers: jsonHeaders(),
+      body: JSON.stringify(payload),
     }),
   remove: (creds: Credentials, id: string) => request<void>(creds, `/tags/${id}`, { method: "DELETE" }),
 };
 
-export const notebooksApi = {
-  list: (creds: Credentials) => request<Notebook[]>(creds, "/notebooks"),
-  create: (creds: Credentials, name: string, description?: string) =>
-    request<Notebook>(creds, "/notebooks", {
-      method: "POST",
-      headers: jsonHeaders(),
-      body: JSON.stringify({ name, description }),
-    }),
-  remove: (creds: Credentials, id: string) =>
-    request<void>(creds, `/notebooks/${id}`, { method: "DELETE" }),
-};
-
 export const notesApi = {
-  list: (creds: Credentials, params?: { q?: string; tagId?: string; notebookId?: string }) => {
+  list: (creds: Credentials, params?: { q?: string; tagId?: string }) => {
     const search = new URLSearchParams();
     if (params?.q) search.set("q", params.q);
     if (params?.tagId) search.set("tag_id", params.tagId);
-    if (params?.notebookId) search.set("notebook_id", params.notebookId);
     const qs = search.toString();
     return request<Note[]>(creds, `/notes${qs ? `?${qs}` : ""}`);
   },
@@ -123,7 +110,6 @@ export const notesApi = {
     payload: {
       title: string;
       body?: string;
-      notebook_id?: string | null;
       document_id?: string | null;
       tag_ids?: string[];
       document_ids?: string[];
@@ -140,7 +126,6 @@ export const notesApi = {
     payload: Partial<{
       title: string;
       body: string;
-      notebook_id: string | null;
       document_id: string | null;
       tag_ids: string[];
       document_ids: string[];

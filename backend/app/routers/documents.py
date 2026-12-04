@@ -26,7 +26,6 @@ def _tags_by_ids(db: Session, tag_ids: list[str]) -> list[models.Tag]:
 def list_documents(
     q: str | None = None,
     tag_id: str | None = None,
-    notebook_id: str | None = None,
     db: Session = Depends(get_db),
 ):
     query = db.query(models.Document)
@@ -37,8 +36,6 @@ def list_documents(
         )
     if tag_id:
         query = query.filter(models.Document.tags.any(models.Tag.id == tag_id))
-    if notebook_id:
-        query = query.filter(models.Document.notebook_id == notebook_id)
     return query.order_by(models.Document.created_at.desc()).all()
 
 
@@ -46,13 +43,9 @@ def list_documents(
 def upload_document(
     file: UploadFile = File(...),
     title: str | None = Form(None),
-    notebook_id: str | None = Form(None),
     tag_ids: str | None = Form(None),
     db: Session = Depends(get_db),
 ):
-    if notebook_id and not db.get(models.Notebook, notebook_id):
-        raise HTTPException(status_code=404, detail="Notebook not found")
-
     parsed_tag_ids = [t for t in (tag_ids or "").split(",") if t]
     tags = _tags_by_ids(db, parsed_tag_ids)
 
@@ -65,7 +58,6 @@ def upload_document(
         mime_type=file.content_type or "application/octet-stream",
         file_size=size,
         checksum=checksum,
-        notebook_id=notebook_id,
         tags=tags,
     )
     db.add(document)
@@ -102,10 +94,6 @@ def update_document(document_id: str, payload: schemas.DocumentUpdate, db: Sessi
 
     if payload.title is not None:
         document.title = payload.title
-    if payload.notebook_id is not None:
-        if payload.notebook_id and not db.get(models.Notebook, payload.notebook_id):
-            raise HTTPException(status_code=404, detail="Notebook not found")
-        document.notebook_id = payload.notebook_id or None
     if payload.tag_ids is not None:
         document.tags = _tags_by_ids(db, payload.tag_ids)
 

@@ -45,25 +45,15 @@ def gen_id() -> str:
     return uuid.uuid4().hex
 
 
-class Notebook(Base):
-    __tablename__ = "notebooks"
-
-    id = Column(String, primary_key=True, default=gen_id)
-    name = Column(String, nullable=False, unique=True)
-    description = Column(Text, nullable=True)
-    created_at = Column(DateTime(timezone=True), default=utcnow)
-
-    documents = relationship("Document", back_populates="notebook")
-    notes = relationship("Note", back_populates="notebook")
-
-
 class Tag(Base):
     __tablename__ = "tags"
 
     id = Column(String, primary_key=True, default=gen_id)
     name = Column(String, nullable=False, unique=True)
     color = Column(String, nullable=True)
+    parent_id = Column(String, ForeignKey("tags.id", ondelete="SET NULL"), nullable=True)
 
+    parent = relationship("Tag", remote_side=[id], backref="children")
     documents = relationship("Document", secondary=document_tags, back_populates="tags")
     notes = relationship("Note", secondary=note_tags, back_populates="tags")
 
@@ -80,11 +70,9 @@ class Document(Base):
     checksum = Column(String, nullable=False)
     # Populated by a future OCR/indexing stage; searchable even before that stage exists.
     content_text = Column(Text, nullable=True)
-    notebook_id = Column(String, ForeignKey("notebooks.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utcnow)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
-    notebook = relationship("Notebook", back_populates="documents")
     tags = relationship("Tag", secondary=document_tags, back_populates="documents")
     notes = relationship("Note", back_populates="document")
 
@@ -95,12 +83,10 @@ class Note(Base):
     id = Column(String, primary_key=True, default=gen_id)
     title = Column(String, nullable=False)
     body = Column(Text, nullable=False, default="")
-    notebook_id = Column(String, ForeignKey("notebooks.id", ondelete="SET NULL"), nullable=True)
     document_id = Column(String, ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), default=utcnow)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
-    notebook = relationship("Notebook", back_populates="notes")
     document = relationship("Document", back_populates="notes")
     documents = relationship("Document", secondary=note_documents)
     tags = relationship("Tag", secondary=note_tags, back_populates="notes")
