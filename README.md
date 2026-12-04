@@ -41,7 +41,7 @@ cp .env.example .env
 Modifica `.env`:
 - `APP_PASSWORD` (e idealmente `POSTGRES_PASSWORD`)
 - `DOMAIN`: l'hostname pubblico con cui raggiungerai l'app (es. un hostname
-  DynDNS del tuo router, tipo `leo-internetbox.ch`)
+  DynDNS del tuo router, tipo `leo.internet-box.ch`)
 - `HTTPS_PORT`: la porta pubblica che userai (default `5000`, dato che
   80/443 sono già assegnate a un altro servizio sulla stessa rete)
 
@@ -55,7 +55,7 @@ docker compose up -d --build
 porta 443 di questo server.
 
 L'app sarà raggiungibile su `https://<DOMAIN>:<HTTPS_PORT>` (es.
-`https://leo-internetbox.ch:5000`). Accedi con `APP_USERNAME`/`APP_PASSWORD`
+`https://leo.internet-box.ch:5000`). Accedi con `APP_USERNAME`/`APP_PASSWORD`
 definiti in `.env`.
 
 **Certificato autofirmato**: non essendo possibile ottenere un certificato
