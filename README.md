@@ -101,12 +101,26 @@ su `localhost:8000` (vedi `frontend/vite.config.ts`).
 
 ## Importazione da Evernote
 
-`scripts/import_evernote.py` importa un notebook esportato da Evernote in
-formato `.enex`: ogni allegato diventa un documento, il testo di ogni nota
-diventa una nota collegata, entrambi taggati con il tag scelto.
-
 Per esportare da Evernote: tasto destro sul notebook → **Esporta
 notebook...** → formato **Evernote XML Format (.enex)**.
+
+Ogni nota del file `.enex` diventa una nota in Paperbrain (titolo + testo);
+ogni allegato diventa un documento separato, collegato alla nota e taggato
+insieme ad essa con il tag scelto. Nessun contenuto viene scartato: se una
+nota ha più allegati, la nota resta collegata a tutti.
+
+### Opzione 1 — direttamente dall'app (consigliata)
+
+Scheda **Import ENEX** nell'interfaccia: scegli il file `.enex` e il tag da
+applicare, poi avvia l'importazione. L'elaborazione avviene in background
+(serve per export grandi, anche di migliaia di note) e la pagina mostra
+l'avanzamento in tempo reale, con il conteggio di note/documenti creati ed
+eventuali errori per singola nota (l'importazione prosegue comunque sul
+resto del file).
+
+### Opzione 2 — da riga di comando
+
+`scripts/import_evernote.py` fa la stessa cosa parlando con l'API pubblica:
 
 ```bash
 pip install requests
@@ -119,7 +133,9 @@ python3 scripts/import_evernote.py privato.enex \
 Aggiungi `--dry-run` per vedere cosa verrebbe importato senza caricare
 nulla. Lo script si connette senza verificare il certificato TLS per
 default (coerente con il certificato autofirmato in uso); una volta
-passati a un certificato reale, aggiungi `--verify-tls`.
+passati a un certificato reale, aggiungi `--verify-tls`. Per export molto
+grandi è preferibile l'opzione 1, che non dipende da una singola richiesta
+HTTP che potrebbe scadere per timeout.
 
 ## Note di sicurezza
 

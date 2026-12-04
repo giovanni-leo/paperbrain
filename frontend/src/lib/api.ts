@@ -120,7 +120,14 @@ export const notesApi = {
   },
   create: (
     creds: Credentials,
-    payload: { title: string; body?: string; notebook_id?: string | null; document_id?: string | null; tag_ids?: string[] },
+    payload: {
+      title: string;
+      body?: string;
+      notebook_id?: string | null;
+      document_id?: string | null;
+      tag_ids?: string[];
+      document_ids?: string[];
+    },
   ) =>
     request<Note>(creds, "/notes", {
       method: "POST",
@@ -130,7 +137,14 @@ export const notesApi = {
   update: (
     creds: Credentials,
     id: string,
-    payload: Partial<{ title: string; body: string; notebook_id: string | null; document_id: string | null; tag_ids: string[] }>,
+    payload: Partial<{
+      title: string;
+      body: string;
+      notebook_id: string | null;
+      document_id: string | null;
+      tag_ids: string[];
+      document_ids: string[];
+    }>,
   ) =>
     request<Note>(creds, `/notes/${id}`, {
       method: "PATCH",
@@ -138,4 +152,26 @@ export const notesApi = {
       body: JSON.stringify(payload),
     }),
   remove: (creds: Credentials, id: string) => request<void>(creds, `/notes/${id}`, { method: "DELETE" }),
+};
+
+export interface ImportJobStatus {
+  job_id: string;
+  status: "pending" | "running" | "completed" | "failed";
+  total: number;
+  processed: number;
+  documents_created: number;
+  notes_created: number;
+  skipped: number;
+  errors: string[];
+}
+
+export const importApi = {
+  startEnexImport: (creds: Credentials, file: File, tag: string) => {
+    const form = new FormData();
+    form.append("file", file);
+    form.append("tag", tag);
+    return request<{ job_id: string }>(creds, "/imports/enex", { method: "POST", body: form });
+  },
+  getEnexStatus: (creds: Credentials, jobId: string) =>
+    request<ImportJobStatus>(creds, `/imports/enex/${jobId}`),
 };

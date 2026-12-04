@@ -19,6 +19,17 @@ def _tags_by_ids(db: Session, tag_ids: list[str]) -> list[models.Tag]:
     return tags
 
 
+def _documents_by_ids(db: Session, document_ids: list[str]) -> list[models.Document]:
+    if not document_ids:
+        return []
+    documents = db.query(models.Document).filter(models.Document.id.in_(document_ids)).all()
+    found_ids = {d.id for d in documents}
+    missing = set(document_ids) - found_ids
+    if missing:
+        raise HTTPException(status_code=404, detail=f"Unknown document ids: {sorted(missing)}")
+    return documents
+
+
 @router.get("", response_model=list[schemas.NoteOut])
 def list_notes(
     q: str | None = None,
@@ -50,6 +61,7 @@ def create_note(payload: schemas.NoteCreate, db: Session = Depends(get_db)):
         notebook_id=payload.notebook_id,
         document_id=payload.document_id,
         tags=_tags_by_ids(db, payload.tag_ids),
+        documents=_documents_by_ids(db, payload.document_ids),
     )
     db.add(note)
     db.commit()
@@ -85,6 +97,8 @@ def update_note(note_id: str, payload: schemas.NoteUpdate, db: Session = Depends
         note.document_id = payload.document_id or None
     if payload.tag_ids is not None:
         note.tags = _tags_by_ids(db, payload.tag_ids)
+    if payload.document_ids is not None:
+        note.documents = _documents_by_ids(db, payload.document_ids)
 
     db.commit()
     db.refresh(note)

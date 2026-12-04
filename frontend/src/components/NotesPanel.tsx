@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import type { Document, Note, Notebook, Tag } from "../lib/types";
 
-function emptyDraft(notebookId: string, tagId: string): { title: string; body: string; notebookId: string; tagIds: string[]; documentId: string } {
-  return { title: "", body: "", notebookId, tagIds: tagId ? [tagId] : [], documentId: "" };
+function emptyDraft(notebookId: string, tagId: string): { title: string; body: string; notebookId: string; tagIds: string[]; documentIds: string[] } {
+  return { title: "", body: "", notebookId, tagIds: tagId ? [tagId] : [], documentIds: [] };
 }
 
 export function NotesPanel({
@@ -15,6 +15,7 @@ export function NotesPanel({
   onCreate,
   onUpdate,
   onDelete,
+  onOpenDocument,
 }: {
   notes: Note[];
   notebooks: Notebook[];
@@ -26,14 +27,15 @@ export function NotesPanel({
     title: string;
     body: string;
     notebook_id: string | null;
-    document_id: string | null;
     tag_ids: string[];
+    document_ids: string[];
   }) => Promise<void>;
   onUpdate: (
     id: string,
-    payload: Partial<{ title: string; body: string; notebook_id: string | null; document_id: string | null; tag_ids: string[] }>,
+    payload: Partial<{ title: string; body: string; notebook_id: string | null; tag_ids: string[]; document_ids: string[] }>,
   ) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
+  onOpenDocument: (doc: Document) => void;
 }) {
   const [selectedId, setSelectedId] = useState<string | "new" | null>(null);
   const [draft, setDraft] = useState(emptyDraft(defaultNotebookId, defaultTagId));
@@ -49,7 +51,7 @@ export function NotesPanel({
           body: note.body,
           notebookId: note.notebook_id ?? "",
           tagIds: note.tags.map((t) => t.id),
-          documentId: note.document_id ?? "",
+          documentIds: note.documents.map((d) => d.id),
         });
       }
     }
@@ -62,13 +64,22 @@ export function NotesPanel({
     }));
   }
 
+  function toggleDocument(id: string) {
+    setDraft((prev) => ({
+      ...prev,
+      documentIds: prev.documentIds.includes(id)
+        ? prev.documentIds.filter((d) => d !== id)
+        : [...prev.documentIds, id],
+    }));
+  }
+
   async function handleSave() {
     const payload = {
       title: draft.title || "Senza titolo",
       body: draft.body,
       notebook_id: draft.notebookId || null,
-      document_id: draft.documentId || null,
       tag_ids: draft.tagIds,
+      document_ids: draft.documentIds,
     };
     if (selectedId === "new") {
       await onCreate(payload);
@@ -92,11 +103,23 @@ export function NotesPanel({
           >
             <strong>{note.title}</strong>
             <span className="muted small">{note.body.slice(0, 80)}</span>
-            {note.tags.length > 0 && (
+            {(note.tags.length > 0 || note.documents.length > 0) && (
               <div className="tag-row">
                 {note.tags.map((t) => (
                   <span key={t.id} className="tag-chip small">
                     {t.name}
+                  </span>
+                ))}
+                {note.documents.map((d) => (
+                  <span
+                    key={d.id}
+                    className="doc-chip small"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onOpenDocument(d);
+                    }}
+                  >
+                    📎 {d.title}
                   </span>
                 ))}
               </div>
@@ -134,20 +157,20 @@ export function NotesPanel({
               ))}
             </select>
           </label>
-          <label>
-            Documento collegato
-            <select
-              value={draft.documentId}
-              onChange={(e) => setDraft((p) => ({ ...p, documentId: e.target.value }))}
-            >
-              <option value="">— nessuno —</option>
-              {documents.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.title}
-                </option>
-              ))}
-            </select>
-          </label>
+          <label>Documenti collegati</label>
+          <div className="tag-cloud">
+            {documents.map((doc) => (
+              <button
+                type="button"
+                key={doc.id}
+                className={"tag-chip" + (draft.documentIds.includes(doc.id) ? " active" : "")}
+                onClick={() => toggleDocument(doc.id)}
+              >
+                📎 {doc.title}
+              </button>
+            ))}
+            {documents.length === 0 && <span className="muted small">Nessun documento disponibile.</span>}
+          </div>
           <label>Tag</label>
           <div className="tag-cloud">
             {tags.map((tag) => (

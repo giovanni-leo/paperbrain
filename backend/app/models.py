@@ -33,6 +33,13 @@ note_tags = Table(
     Column("tag_id", String, ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True),
 )
 
+note_documents = Table(
+    "note_documents",
+    Base.metadata,
+    Column("note_id", String, ForeignKey("notes.id", ondelete="CASCADE"), primary_key=True),
+    Column("document_id", String, ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True),
+)
+
 
 def gen_id() -> str:
     return uuid.uuid4().hex
@@ -95,4 +102,5 @@ class Note(Base):
 
     notebook = relationship("Notebook", back_populates="notes")
     document = relationship("Document", back_populates="notes")
+    documents = relationship("Document", secondary=note_documents)
     tags = relationship("Tag", secondary=note_tags, back_populates="notes")

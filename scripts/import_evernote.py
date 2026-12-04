@@ -10,8 +10,8 @@ Usage:
 
 For each note in the .enex file:
   - every attachment becomes a Document, tagged with --tag
-  - the note's text becomes a Note, tagged with --tag (and linked to its
-    single attachment, if there's exactly one)
+  - the note's text becomes a Note, tagged with --tag and linked to all of
+    its attachments (if any)
 
 Add --dry-run to see what would happen without uploading anything, and
 --insecure (default: on) controls whether to verify Paperbrain's TLS
@@ -77,10 +77,10 @@ def upload_document(base_url, auth, verify, filename, content_bytes, mime_type, 
     return r.json()
 
 
-def create_note(base_url, auth, verify, title, body, tag_id, document_id=None):
+def create_note(base_url, auth, verify, title, body, tag_id, document_ids=None):
     payload = {"title": title, "body": body, "tag_ids": [tag_id]}
-    if document_id:
-        payload["document_id"] = document_id
+    if document_ids:
+        payload["document_ids"] = document_ids
     r = requests.post(f"{base_url}/api/notes", auth=auth, verify=verify, json=payload)
     r.raise_for_status()
     return r.json()
@@ -124,7 +124,7 @@ def main():
         if args.dry_run:
             continue
 
-        uploaded_doc_id = None
+        uploaded_doc_ids = []
         for j, res in enumerate(resources, 1):
             data_el = res.find("data")
             if data_el is None or not data_el.text:
@@ -141,12 +141,10 @@ def main():
             doc_title = title if len(resources) == 1 else f"{title} ({j})"
             doc = upload_document(args.url, auth, verify, filename, raw, mime, doc_title, tag_id)
             print(f"    -> documento caricato: {doc['id']} ({filename})")
-            if len(resources) == 1:
-                uploaded_doc_id = doc["id"]
+            uploaded_doc_ids.append(doc["id"])
 
-        if body or not resources:
-            create_note(args.url, auth, verify, title, body, tag_id, document_id=uploaded_doc_id)
-            print("    -> nota creata")
+        create_note(args.url, auth, verify, title, body, tag_id, document_ids=uploaded_doc_ids)
+        print("    -> nota creata")
 
     print("Fatto." if not args.dry_run else "Dry-run completato, nessuna modifica effettuata.")
 

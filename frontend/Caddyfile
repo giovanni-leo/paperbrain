@@ -9,8 +9,11 @@
 	# real Let's Encrypt certificate on its own.
 	tls internal
 
+	# Raised from the MVP default to fit a large Evernote .enex export
+	# (thousands of notes with embedded PDF/image attachments, base64-encoded
+	# inside the XML — easily multiple GB) uploaded via Import ENEX.
 	request_body {
-		max_size 200MB
+		max_size 4GB
 	}
 
 	encode gzip

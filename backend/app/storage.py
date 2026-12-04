@@ -31,6 +31,17 @@ def save_upload_file(upload_file: UploadFile) -> tuple[str, int, str]:
     return stored_filename, size, sha256.hexdigest()
 
 
+def save_bytes(original_filename: str, raw: bytes) -> tuple[str, int, str]:
+    """Like save_upload_file, but for bytes already in memory (used by importers)."""
+    ensure_upload_dir()
+    ext = os.path.splitext(original_filename or "")[1]
+    stored_filename = f"{uuid.uuid4().hex}{ext}"
+    dest_path = os.path.join(settings.upload_dir, stored_filename)
+    with open(dest_path, "wb") as dest:
+        dest.write(raw)
+    return stored_filename, len(raw), hashlib.sha256(raw).hexdigest()
+
+
 def file_path(stored_filename: str) -> str:
     return os.path.join(settings.upload_dir, stored_filename)
 

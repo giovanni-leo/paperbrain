@@ -7,10 +7,11 @@ import { UploadDropzone } from "./components/UploadDropzone";
 import { DocumentCard } from "./components/DocumentCard";
 import { DocumentModal } from "./components/DocumentModal";
 import { NotesPanel } from "./components/NotesPanel";
+import { ImportEnex } from "./components/ImportEnex";
 
 const STORAGE_KEY = "paperbrain-credentials";
 
-type View = "documents" | "notes";
+type View = "documents" | "notes" | "import";
 
 function App() {
   const [creds, setCreds] = useState<Credentials | null>(() => {
@@ -131,6 +132,9 @@ function App() {
             <button className={view === "notes" ? "active" : ""} onClick={() => setView("notes")}>
               Note
             </button>
+            <button className={view === "import" ? "active" : ""} onClick={() => setView("import")}>
+              Import ENEX
+            </button>
           </div>
           <input
             className="search-box"
@@ -145,7 +149,7 @@ function App() {
 
         {loadError && <p className="error">{loadError}</p>}
 
-        {view === "documents" ? (
+        {view === "documents" && (
           <>
             <UploadDropzone onFiles={handleUploadFiles} />
             {uploading && <p className="muted">Caricamento in corso…</p>}
@@ -156,7 +160,9 @@ function App() {
               {documents.length === 0 && <p className="muted">Nessun documento trovato.</p>}
             </div>
           </>
-        ) : (
+        )}
+
+        {view === "notes" && (
           <NotesPanel
             notes={notes}
             notebooks={notebooks}
@@ -176,7 +182,12 @@ function App() {
               await notesApi.remove(creds, id);
               await refreshAll(creds);
             }}
+            onOpenDocument={(doc) => setOpenDoc(doc)}
           />
+        )}
+
+        {view === "import" && (
+          <ImportEnex creds={creds} onImported={() => refreshAll(creds)} />
         )}
       </main>
 

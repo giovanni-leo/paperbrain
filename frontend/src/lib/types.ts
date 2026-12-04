@@ -32,6 +32,7 @@ export interface Note {
   created_at: string;
   updated_at: string;
   tags: Tag[];
+  documents: Document[];
 }
 
 export interface Credentials {
