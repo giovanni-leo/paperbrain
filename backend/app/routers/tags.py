@@ -72,14 +72,19 @@ def update_tag(tag_id: str, payload: schemas.TagUpdate, db: Session = Depends(ge
     if not tag:
         raise HTTPException(status_code=404, detail="Tag not found")
 
+    fields_set = payload.model_fields_set
+
     if payload.name is not None:
         existing = db.query(models.Tag).filter(models.Tag.name == payload.name, models.Tag.id != tag_id).first()
         if existing:
             raise HTTPException(status_code=409, detail="Tag already exists")
         tag.name = payload.name
-    if payload.color is not None:
+    # "parent_id" / "color" can legitimately be cleared to null, which is
+    # indistinguishable from "omitted" via `payload.parent_id is not None` —
+    # model_fields_set tells them apart.
+    if "color" in fields_set:
         tag.color = payload.color or None
-    if payload.parent_id is not None:
+    if "parent_id" in fields_set:
         new_parent_id = payload.parent_id or None
         if new_parent_id:
             if not db.get(models.Tag, new_parent_id):

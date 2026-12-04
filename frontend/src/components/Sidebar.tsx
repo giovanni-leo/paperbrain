@@ -73,6 +73,19 @@ interface EditActions {
   onDeleteTag: (id: string) => void;
 }
 
+interface DragState {
+  draggedId: string | null;
+  overId: string | null;
+}
+
+interface DragActions {
+  onDragStart: (id: string) => void;
+  onDragEnd: () => void;
+  onDragEnterRow: (id: string) => void;
+  onDragLeaveRow: (id: string) => void;
+  onDropOnRow: (id: string) => void;
+}
+
 function TagRow({
   tag,
   depth,
@@ -82,6 +95,8 @@ function TagRow({
   activeTagId,
   edit,
   actions,
+  drag,
+  dragActions,
   tags,
   onSelectTag,
 }: {
@@ -93,6 +108,8 @@ function TagRow({
   activeTagId: string | null;
   edit: EditState;
   actions: EditActions;
+  drag: DragState;
+  dragActions: DragActions;
   tags: Tag[];
   onSelectTag: (id: string) => void;
 }) {
@@ -110,7 +127,7 @@ function TagRow({
           onChange={actions.onEditParentChange}
         />
         {edit.editError && <p className="error small">{edit.editError}</p>}
-        <div className="modal-actions">
+        <div className="modal-actions tag-edit-actions">
           <button type="button" className="secondary" onClick={actions.onCancelEdit}>
             Annulla
           </button>
@@ -131,8 +148,27 @@ function TagRow({
     );
   }
 
+  const isDragging = drag.draggedId === tag.id;
+  const isDragOver = drag.overId === tag.id && drag.draggedId !== null && drag.draggedId !== tag.id;
+
   return (
-    <div className="tag-tree-row" style={{ paddingLeft: depth * 14 }}>
+    <div
+      className={"tag-tree-row" + (isDragging ? " dragging" : "") + (isDragOver ? " drag-over" : "")}
+      style={{ paddingLeft: depth * 14 }}
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.effectAllowed = "move";
+        dragActions.onDragStart(tag.id);
+      }}
+      onDragEnd={dragActions.onDragEnd}
+      onDragOver={(e) => e.preventDefault()}
+      onDragEnter={() => dragActions.onDragEnterRow(tag.id)}
+      onDragLeave={() => dragActions.onDragLeaveRow(tag.id)}
+      onDrop={(e) => {
+        e.preventDefault();
+        dragActions.onDropOnRow(tag.id);
+      }}
+    >
       {hasChildren ? (
         <button
           type="button"
@@ -168,6 +204,8 @@ function TagTreeNode({
   activeTagId,
   edit,
   actions,
+  drag,
+  dragActions,
   tags,
   onToggleExpand,
   onSelectTag,
@@ -179,6 +217,8 @@ function TagTreeNode({
   activeTagId: string | null;
   edit: EditState;
   actions: EditActions;
+  drag: DragState;
+  dragActions: DragActions;
   tags: Tag[];
   onToggleExpand: (id: string) => void;
   onSelectTag: (id: string) => void;
@@ -197,6 +237,8 @@ function TagTreeNode({
         activeTagId={activeTagId}
         edit={edit}
         actions={actions}
+        drag={drag}
+        dragActions={dragActions}
         tags={tags}
         onSelectTag={onSelectTag}
       />
@@ -211,6 +253,8 @@ function TagTreeNode({
             activeTagId={activeTagId}
             edit={edit}
             actions={actions}
+            drag={drag}
+            dragActions={dragActions}
             tags={tags}
             onToggleExpand={onToggleExpand}
             onSelectTag={onSelectTag}
@@ -245,6 +289,10 @@ export function Sidebar({
   const [editName, setEditName] = useState("");
   const [editParentId, setEditParentId] = useState<string | null>(null);
   const [editError, setEditError] = useState<string | null>(null);
+
+  const [draggedTagId, setDraggedTagId] = useState<string | null>(null);
+  const [dragOverTagId, setDragOverTagId] = useState<string | null>(null);
+  const [dragOverRoot, setDragOverRoot] = useState(false);
 
   const childrenByParent = useMemo(() => {
     const map = new Map<string | null, Tag[]>();
@@ -301,6 +349,30 @@ export function Sidebar({
     setEditingTagId(null);
   }
 
+  async function moveTag(id: string, parentId: string | null) {
+    try {
+      await onUpdateTag(id, { parent_id: parentId });
+    } catch (err) {
+      alert(err instanceof Error ? err.message : "Impossibile spostare il tag");
+    }
+  }
+
+  function handleDropOnRow(targetId: string) {
+    const draggedId = draggedTagId;
+    setDraggedTagId(null);
+    setDragOverTagId(null);
+    if (!draggedId || draggedId === targetId) return;
+    moveTag(draggedId, targetId);
+  }
+
+  function handleDropOnRoot() {
+    const draggedId = draggedTagId;
+    setDraggedTagId(null);
+    setDragOverRoot(false);
+    if (!draggedId) return;
+    moveTag(draggedId, null);
+  }
+
   const edit: EditState = { editingTagId, editName, editParentId, editError };
   const actions: EditActions = {
     onStartEdit: startEdit,
@@ -310,6 +382,18 @@ export function Sidebar({
     onSaveEdit: saveEdit,
     onDeleteTag: handleDeleteTag,
   };
+  const drag: DragState = { draggedId: draggedTagId, overId: dragOverTagId };
+  const dragActions: DragActions = {
+    onDragStart: setDraggedTagId,
+    onDragEnd: () => {
+      setDraggedTagId(null);
+      setDragOverTagId(null);
+      setDragOverRoot(false);
+    },
+    onDragEnterRow: setDragOverTagId,
+    onDragLeaveRow: (id) => setDragOverTagId((prev) => (prev === id ? null : prev)),
+    onDropOnRow: handleDropOnRow,
+  };
 
   return (
     <aside className="sidebar">
@@ -317,7 +401,18 @@ export function Sidebar({
         <h3>Tag</h3>
         <ul className="nav-list">
           <li>
-            <button className={activeTagId === null ? "active" : ""} onClick={() => onSelectTag(null)}>
+            <button
+              className={(activeTagId === null ? "active" : "") + (dragOverRoot ? " drag-over" : "")}
+              onClick={() => onSelectTag(null)}
+              onDragOver={(e) => e.preventDefault()}
+              onDragEnter={() => setDragOverRoot(true)}
+              onDragLeave={() => setDragOverRoot(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                handleDropOnRoot();
+              }}
+              title="Trascina qui un tag per renderlo di primo livello"
+            >
               Tutti i documenti
             </button>
           </li>
@@ -329,6 +424,8 @@ export function Sidebar({
           value={filter}
           onChange={(e) => setFilter(e.target.value)}
         />
+
+        <p className="muted small drag-hint">Trascina un tag su un altro per renderlo figlio.</p>
 
         <div className="tag-tree">
           {filteredMatches ? (
@@ -346,6 +443,8 @@ export function Sidebar({
                   activeTagId={activeTagId}
                   edit={edit}
                   actions={actions}
+                  drag={drag}
+                  dragActions={dragActions}
                   tags={tags}
                   onSelectTag={onSelectTag}
                 />
@@ -362,6 +461,8 @@ export function Sidebar({
                 activeTagId={activeTagId}
                 edit={edit}
                 actions={actions}
+                drag={drag}
+                dragActions={dragActions}
                 tags={tags}
                 onToggleExpand={toggleExpand}
                 onSelectTag={onSelectTag}
