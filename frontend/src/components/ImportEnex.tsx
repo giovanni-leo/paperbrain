@@ -12,6 +12,7 @@ export function ImportEnex({
   const [file, setFile] = useState<File | null>(null);
   const [tag, setTag] = useState("");
   const [starting, setStarting] = useState(false);
+  const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [job, setJob] = useState<ImportJobStatus | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -26,9 +27,19 @@ export function ImportEnex({
     if (!file || !tag.trim()) return;
     setError(null);
     setStarting(true);
+    setUploadPct(0);
     try {
-      const { job_id } = await importApi.startEnexImport(creds, file, tag.trim());
-      setJob(null);
+      const { job_id } = await importApi.startEnexImport(creds, file, tag.trim(), setUploadPct);
+      setJob({
+        job_id,
+        status: "pending",
+        total: 0,
+        processed: 0,
+        documents_created: 0,
+        notes_created: 0,
+        skipped: 0,
+        errors: [],
+      });
       pollRef.current = setInterval(async () => {
         try {
           const status = await importApi.getEnexStatus(creds, job_id);
@@ -45,9 +56,11 @@ export function ImportEnex({
       setError(err instanceof Error ? err.message : "Impossibile avviare l'importazione");
     } finally {
       setStarting(false);
+      setUploadPct(null);
     }
   }
 
+  const uploading = starting && uploadPct !== null;
   const running = job && (job.status === "pending" || job.status === "running");
   const pct = job && job.total > 0 ? Math.round((job.processed / job.total) * 100) : 0;
 
@@ -81,19 +94,33 @@ export function ImportEnex({
           />
         </label>
         <button onClick={handleStart} disabled={!file || !tag.trim() || starting || !!running}>
-          {running ? "Importazione in corso…" : "Avvia importazione"}
+          {uploading ? "Caricamento in corso…" : running ? "Importazione in corso…" : "Avvia importazione"}
         </button>
       </div>
 
       {error && <p className="error">{error}</p>}
 
-      {job && (
+      {uploading && (
+        <div className="import-progress">
+          <div className="progress-bar">
+            <div className="progress-bar-fill" style={{ width: `${uploadPct}%` }} />
+          </div>
+          <p>
+            Caricamento del file: {uploadPct}% — per export grandi può richiedere qualche minuto,
+            soprattutto se stai caricando da fuori casa.
+          </p>
+        </div>
+      )}
+
+      {job && !uploading && (
         <div className="import-progress">
           <div className="progress-bar">
             <div className="progress-bar-fill" style={{ width: `${pct}%` }} />
           </div>
           <p>
-            {job.processed} / {job.total} note elaborate ({pct}%) — stato: {job.status}
+            {job.total === 0 && job.status !== "completed" && job.status !== "failed"
+              ? "File ricevuto, avvio dell'elaborazione…"
+              : `${job.processed} / ${job.total} note elaborate (${pct}%) — stato: ${job.status}`}
           </p>
           <p className="muted small">
             {job.notes_created} note create · {job.documents_created} documenti creati

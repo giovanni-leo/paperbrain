@@ -166,11 +166,48 @@ export interface ImportJobStatus {
 }
 
 export const importApi = {
-  startEnexImport: (creds: Credentials, file: File, tag: string) => {
+  // Plain fetch() gives no upload progress, and a large .enex (real PDF
+  // attachments, base64-encoded) can take minutes to upload on a slow
+  // home connection — XHR lets the UI show that it's actually working.
+  startEnexImport: (
+    creds: Credentials,
+    file: File,
+    tag: string,
+    onUploadProgress?: (pct: number) => void,
+  ): Promise<{ job_id: string }> => {
     const form = new FormData();
     form.append("file", file);
     form.append("tag", tag);
-    return request<{ job_id: string }>(creds, "/imports/enex", { method: "POST", body: form });
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("POST", `${API_BASE}/imports/enex`);
+      xhr.setRequestHeader("Authorization", authHeader(creds));
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && onUploadProgress) {
+          onUploadProgress(Math.round((e.loaded / e.total) * 100));
+        }
+      };
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            resolve(JSON.parse(xhr.responseText));
+          } catch {
+            reject(new ApiError(xhr.status, "Risposta non valida dal server"));
+          }
+        } else {
+          let detail = xhr.statusText;
+          try {
+            const body = JSON.parse(xhr.responseText);
+            detail = body.detail ? JSON.stringify(body.detail) : detail;
+          } catch {
+            // ignore non-JSON error bodies
+          }
+          reject(new ApiError(xhr.status, detail));
+        }
+      };
+      xhr.onerror = () => reject(new ApiError(0, "Errore di rete durante il caricamento"));
+      xhr.send(form);
+    });
   },
   getEnexStatus: (creds: Credentials, jobId: string) =>
     request<ImportJobStatus>(creds, `/imports/enex/${jobId}`),
