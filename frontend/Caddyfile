@@ -15,10 +15,17 @@
 
 	encode gzip
 
-	@api path /api/*
-	reverse_proxy @api backend:8000
+	# handle blocks run in the order written and are mutually exclusive,
+	# unlike bare directives (which Caddy reorders by its own internal
+	# priority) — needed here so /api/* reliably reaches the backend
+	# instead of falling through to the SPA's index.html fallback.
+	handle /api/* {
+		reverse_proxy backend:8000
+	}
 
-	root * /srv
-	try_files {path} /index.html
-	file_server
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
 }
