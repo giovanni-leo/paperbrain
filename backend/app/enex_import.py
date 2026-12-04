@@ -1,37 +1,13 @@
 import base64
 import mimetypes
 import os
-import re
 from xml.etree import ElementTree as ET
 
 from . import models
 from .database import SessionLocal
 from .import_jobs import add_error, increment, update_job
-from .storage import save_bytes
-
-
-def strip_enml(content: str) -> str:
-    """Turn Evernote's ENML/HTML note content into reasonably readable plain text."""
-    text = content or ""
-    text = re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
-    text = re.sub(r"</div>", "\n", text, flags=re.IGNORECASE)
-    text = re.sub(r"</p>", "\n", text, flags=re.IGNORECASE)
-    text = re.sub(r"<[^>]+>", "", text)
-    for entity, replacement in (
-        ("&nbsp;", " "),
-        ("&amp;", "&"),
-        ("&lt;", "<"),
-        ("&gt;", ">"),
-        ("&quot;", '"'),
-    ):
-        text = text.replace(entity, replacement)
-
-    lines = [line.strip() for line in text.splitlines()]
-    result: list[str] = []
-    for line in lines:
-        if line or (result and result[-1]):
-            result.append(line)
-    return "\n".join(result).strip()
+from .storage import file_path, save_bytes
+from .thumbnails import generate_thumbnail
 
 
 def count_notes(path: str) -> int:
@@ -81,11 +57,11 @@ def _note_tags(elem, db, cache: dict[str, models.Tag], extra_tag: models.Tag | N
 
 
 def run_enex_import(job_id: str, enex_path: str, tag_name: str | None) -> None:
-    """Runs in a background thread. Every Evernote note becomes a Paperbrain
-    Note (title + text), and every attachment becomes a Document; when a note
-    has attachments, the Note stays and is linked to all of them, so nothing
-    is lost. Each note's own Evernote tags are preserved; tag_name, if given,
-    is an extra tag applied on top of those for the whole import."""
+    """Runs in a background thread. Paperbrain only keeps documents, so a
+    note's attachments become Documents tagged with that note's own Evernote
+    tags (plus tag_name, if given, applied on top of everything); a note's
+    text body is discarded, and a note with no attachments contributes
+    nothing."""
     db = SessionLocal()
     try:
         tag_cache: dict[str, models.Tag] = {}
@@ -98,11 +74,10 @@ def run_enex_import(job_id: str, enex_path: str, tag_name: str | None) -> None:
         for elem in iter_notes(enex_path):
             title = "?"
             try:
-                title = (elem.findtext("title") or "Nota senza titolo").strip()
+                title = (elem.findtext("title") or "Documento senza titolo").strip()
                 resources = elem.findall("resource")
                 note_tags = _note_tags(elem, db, tag_cache, extra_tag)
 
-                documents = []
                 for i, res in enumerate(resources, 1):
                     data_el = res.find("data")
                     if data_el is None or not data_el.text:
@@ -117,6 +92,7 @@ def run_enex_import(job_id: str, enex_path: str, tag_name: str | None) -> None:
                         filename = f"{title[:40] or 'allegato'}-{i}{ext}"
 
                     stored_filename, size, checksum = save_bytes(filename, raw)
+                    thumbnail_filename = generate_thumbnail(stored_filename, mime, file_path(stored_filename))
                     doc_title = title if len(resources) == 1 else f"{title} ({i})"
                     document = models.Document(
                         title=doc_title,
@@ -125,16 +101,11 @@ def run_enex_import(job_id: str, enex_path: str, tag_name: str | None) -> None:
                         mime_type=mime,
                         file_size=size,
                         checksum=checksum,
+                        thumbnail_filename=thumbnail_filename,
                         tags=note_tags,
                     )
                     db.add(document)
-                    documents.append(document)
                     increment(job_id, documents_created=1)
-
-                body = strip_enml(elem.findtext("content") or "")
-                note = models.Note(title=title, body=body, tags=note_tags, documents=documents)
-                db.add(note)
-                increment(job_id, notes_created=1)
 
                 pending_commits += 1
                 if pending_commits >= 25:

@@ -1,14 +1,18 @@
 # Paperbrain
 
-Archivio documenti self-hosted con note libere, tag e notebook — pensato per unire
-la flessibilità di Evernote con la solidità di Paperless-ngx.
+Archivio documenti self-hosted con tag gerarchici — pensato per unire la
+flessibilità dei tag di Evernote con la solidità di Paperless-ngx.
 
 ## Stato attuale (MVP)
 
 - Upload di file di qualsiasi formato (PDF, immagini, Office, testo, …)
-- Organizzazione in notebook e tag, sia per i documenti sia per le note
-- Note libere collegabili opzionalmente a un documento
-- Ricerca per titolo/nome file (documenti) e per titolo/corpo (note)
+- Un solo archivio: tutta la classificazione passa dai tag, organizzabili in
+  un albero gerarchico (tag genitori/figli) come in Evernote
+- Interfaccia a tre colonne: albero dei tag a sinistra, elenco a thumbnail
+  dei documenti del tag selezionato al centro, anteprima completa del
+  documento a destra (prima pagina per i PDF, con possibilità di scorrere
+  le pagine successive)
+- Ricerca per titolo/nome file
 - Anteprima in-app per immagini e PDF, download dell'originale
 - Autenticazione HTTP Basic con un singolo utente amministratore
 
@@ -104,41 +108,20 @@ su `localhost:8000` (vedi `frontend/vite.config.ts`).
 Per esportare da Evernote: tasto destro sul notebook → **Esporta
 notebook...** → formato **Evernote XML Format (.enex)**.
 
-Ogni nota del file `.enex` diventa una nota in Paperbrain (titolo + testo);
-ogni allegato diventa un documento separato, collegato alla nota. Nessun
-contenuto viene scartato: se una nota ha più allegati, la nota resta
-collegata a tutti. I tag che ogni nota aveva già in Evernote vengono
-mantenuti (note diverse possono avere tag diversi); è possibile indicare
-anche un tag aggiuntivo da applicare, in più, a tutto quanto importato.
+Paperbrain tiene solo documenti, quindi dal file `.enex` vengono importati
+gli allegati di ogni nota (uno o più), ciascuno come documento separato; il
+testo della nota non viene importato. I tag che ogni nota aveva già in
+Evernote vengono mantenuti (note diverse possono avere tag diversi); è
+possibile indicare anche un tag aggiuntivo da applicare, in più, a tutto
+quanto importato.
 
-### Opzione 1 — direttamente dall'app (consigliata)
-
-Scheda **Import ENEX** nell'interfaccia: scegli il file `.enex` ed
+Pulsante **Importa ENEX** nell'interfaccia: scegli il file `.enex` ed
 eventualmente un tag aggiuntivo, poi avvia l'importazione. L'elaborazione
 avviene in background (serve per export grandi, anche di migliaia di note)
 e la pagina mostra l'avanzamento in tempo reale — sia del caricamento del
-file sia dell'elaborazione — con il conteggio di note/documenti creati ed
+file sia dell'elaborazione — con il conteggio di documenti creati ed
 eventuali errori per singola nota (l'importazione prosegue comunque sul
 resto del file).
-
-### Opzione 2 — da riga di comando
-
-`scripts/import_evernote.py` fa la stessa cosa parlando con l'API pubblica:
-
-```bash
-pip install requests
-python3 scripts/import_evernote.py privato.enex \
-  --url https://leo.internet-box.ch:5000 \
-  --username admin --password '...' \
-  --tag privato  # opzionale: tag in più, oltre a quelli già sulle note
-```
-
-Aggiungi `--dry-run` per vedere cosa verrebbe importato senza caricare
-nulla. Lo script si connette senza verificare il certificato TLS per
-default (coerente con il certificato autofirmato in uso); una volta
-passati a un certificato reale, aggiungi `--verify-tls`. Per export molto
-grandi è preferibile l'opzione 1, che non dipende da una singola richiesta
-HTTP che potrebbe scadere per timeout.
 
 ## Note di sicurezza
 

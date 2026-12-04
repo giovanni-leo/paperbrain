@@ -113,8 +113,9 @@ label {
 
 .app-shell {
   display: grid;
-  grid-template-columns: 220px 1fr;
-  min-height: 100vh;
+  grid-template-columns: 220px 320px 1fr;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .sidebar {
@@ -123,9 +124,7 @@ label {
   display: flex;
   flex-direction: column;
   gap: 24px;
-  position: sticky;
-  top: 0;
-  max-height: 100vh;
+  height: 100vh;
   overflow-y: auto;
 }
 
@@ -299,45 +298,36 @@ label {
   border-color: var(--accent);
 }
 
-.main-pane {
-  padding: 20px 28px;
+.doc-list-pane {
+  border-right: 1px solid var(--border);
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
+  height: 100vh;
+  overflow: hidden;
 }
 
 .top-bar {
   display: flex;
   align-items: center;
-  gap: 16px;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .top-bar h1 {
-  font-size: 20px;
-  margin-right: auto;
-}
-
-.view-switch {
-  display: flex;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.view-switch button {
-  background: transparent;
-  color: var(--text);
-  border-radius: 0;
-}
-
-.view-switch button.active {
-  background: var(--accent);
-  color: var(--accent-contrast);
+  font-size: 18px;
+  width: 100%;
 }
 
 .search-box {
-  width: 240px;
+  flex: 1;
+  min-width: 0;
+}
+
+.doc-list-pane .doc-grid {
+  overflow-y: auto;
+  flex: 1;
 }
 
 /* --- Upload --- */
@@ -362,8 +352,8 @@ label {
 
 .doc-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  gap: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
 }
 
 .card {
@@ -376,11 +366,33 @@ label {
 }
 
 .doc-card {
-  padding: 14px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
   gap: 6px;
   align-items: flex-start;
+}
+
+.doc-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.doc-thumb {
+  width: 100%;
+  height: 100px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--bg);
+}
+
+.doc-thumb img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
 }
 
 .doc-icon {
@@ -425,31 +437,6 @@ label {
   box-shadow: var(--shadow);
 }
 
-.modal-body-split {
-  display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 0;
-}
-
-.modal-preview {
-  background: #0003;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 300px;
-}
-
-.modal-preview img {
-  max-width: 100%;
-  max-height: 80vh;
-}
-
-.modal-preview iframe {
-  width: 100%;
-  height: 80vh;
-  border: none;
-}
-
 .preview-placeholder {
   color: var(--text);
   opacity: 0.6;
@@ -469,60 +456,44 @@ label {
   padding-top: 12px;
 }
 
-/* --- Notes --- */
+/* --- Document preview pane --- */
 
-.notes-panel {
-  display: grid;
-  grid-template-columns: 300px 1fr;
-  gap: 20px;
-  flex: 1;
-}
-
-.notes-list {
+.preview-pane {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  height: 100vh;
+  overflow-y: auto;
 }
 
-.note-row {
+.preview-pane-empty {
+  align-items: center;
+  justify-content: center;
+}
+
+.preview-pane-media {
+  background: #0003;
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  align-items: flex-start;
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px 12px;
-  color: var(--text);
-  text-align: left;
+  align-items: center;
+  justify-content: center;
+  min-height: 60vh;
+  flex-shrink: 0;
 }
 
-.note-row.active {
-  border-color: var(--accent);
+.preview-pane-media img {
+  max-width: 100%;
+  max-height: 80vh;
 }
 
-.note-editor {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border);
-  border-radius: 10px;
+.preview-pane-media iframe {
+  width: 100%;
+  height: 80vh;
+  border: none;
+}
+
+.preview-pane-form {
   padding: 20px;
   display: flex;
   flex-direction: column;
-}
-
-.note-title-input {
-  font-size: 18px;
-  font-weight: 600;
-  border: none;
-  border-bottom: 1px solid var(--border);
-  border-radius: 0;
-  margin-bottom: 12px;
-  padding: 6px 0;
-}
-
-.note-editor textarea {
-  resize: vertical;
-  margin-bottom: 12px;
 }
 
 /* --- Login --- */

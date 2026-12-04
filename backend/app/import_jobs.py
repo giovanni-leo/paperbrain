@@ -13,7 +13,6 @@ def create_job() -> str:
             "total": 0,
             "processed": 0,
             "documents_created": 0,
-            "notes_created": 0,
             "skipped": 0,
             "errors": [],
         }

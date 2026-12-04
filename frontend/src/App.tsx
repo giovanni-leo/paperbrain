@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, documentsApi, notesApi, tagsApi } from "./lib/api";
-import type { Credentials, Document, Note, Tag } from "./lib/types";
+import { ApiError, documentsApi, tagsApi } from "./lib/api";
+import type { Credentials, Document, Tag } from "./lib/types";
 import { Login } from "./components/Login";
 import { Sidebar } from "./components/Sidebar";
 import { UploadDropzone } from "./components/UploadDropzone";
 import { DocumentCard } from "./components/DocumentCard";
-import { DocumentModal } from "./components/DocumentModal";
-import { NotesPanel } from "./components/NotesPanel";
+import { DocumentPreviewPane } from "./components/DocumentPreviewPane";
 import { ImportEnex } from "./components/ImportEnex";
 
 const STORAGE_KEY = "paperbrain-credentials";
-
-type View = "documents" | "notes" | "import";
 
 function App() {
   const [creds, setCreds] = useState<Credentials | null>(() => {
@@ -20,28 +17,25 @@ function App() {
   });
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const [view, setView] = useState<View>("documents");
   const [documents, setDocuments] = useState<Document[]>([]);
-  const [notes, setNotes] = useState<Note[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
 
   const [tagId, setTagId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
+  const [selectedDocId, setSelectedDocId] = useState<string | null>(null);
+  const [showImport, setShowImport] = useState(false);
 
-  const [openDoc, setOpenDoc] = useState<Document | null>(null);
   const [uploading, setUploading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const refreshAll = useCallback(
     async (c: Credentials) => {
       try {
-        const [docs, nts, tgs] = await Promise.all([
+        const [docs, tgs] = await Promise.all([
           documentsApi.list(c, { q: search || undefined, tagId: tagId ?? undefined }),
-          notesApi.list(c, { q: search || undefined, tagId: tagId ?? undefined }),
           tagsApi.list(c),
         ]);
         setDocuments(docs);
-        setNotes(nts);
         setTags(tgs);
         setLoadError(null);
       } catch (err) {
@@ -54,6 +48,12 @@ function App() {
   useEffect(() => {
     if (creds) refreshAll(creds);
   }, [creds, refreshAll]);
+
+  useEffect(() => {
+    if (selectedDocId && !documents.some((d) => d.id === selectedDocId)) {
+      setSelectedDocId(null);
+    }
+  }, [documents, selectedDocId]);
 
   async function handleLogin(c: Credentials) {
     try {
@@ -90,12 +90,17 @@ function App() {
     return <Login onLogin={handleLogin} error={authError} />;
   }
 
+  const selectedDoc = documents.find((d) => d.id === selectedDocId) ?? null;
+
   return (
     <div className="app-shell">
       <Sidebar
         tags={tags}
         activeTagId={tagId}
-        onSelectTag={setTagId}
+        onSelectTag={(id) => {
+          setTagId(id);
+          setSelectedDocId(null);
+        }}
         onCreateTag={async (payload) => {
           try {
             await tagsApi.create(creds, payload);
@@ -119,26 +124,18 @@ function App() {
         }}
       />
 
-      <main className="main-pane">
+      <div className="doc-list-pane">
         <header className="top-bar">
           <h1>Paperbrain</h1>
-          <div className="view-switch">
-            <button className={view === "documents" ? "active" : ""} onClick={() => setView("documents")}>
-              Documenti
-            </button>
-            <button className={view === "notes" ? "active" : ""} onClick={() => setView("notes")}>
-              Note
-            </button>
-            <button className={view === "import" ? "active" : ""} onClick={() => setView("import")}>
-              Import ENEX
-            </button>
-          </div>
           <input
             className="search-box"
             placeholder="Cerca…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <button className="secondary" onClick={() => setShowImport(true)}>
+            Importa ENEX
+          </button>
           <button className="secondary" onClick={handleLogout}>
             Esci
           </button>
@@ -146,63 +143,57 @@ function App() {
 
         {loadError && <p className="error">{loadError}</p>}
 
-        {view === "documents" && (
-          <>
-            <UploadDropzone onFiles={handleUploadFiles} />
-            {uploading && <p className="muted">Caricamento in corso…</p>}
-            <div className="doc-grid">
-              {documents.map((doc) => (
-                <DocumentCard key={doc.id} doc={doc} onOpen={() => setOpenDoc(doc)} />
-              ))}
-              {documents.length === 0 && <p className="muted">Nessun documento trovato.</p>}
+        <UploadDropzone onFiles={handleUploadFiles} />
+        {uploading && <p className="muted small">Caricamento in corso…</p>}
+
+        <div className="doc-grid">
+          {documents.map((doc) => (
+            <DocumentCard
+              key={doc.id}
+              doc={doc}
+              creds={creds}
+              active={doc.id === selectedDocId}
+              onOpen={() => setSelectedDocId(doc.id)}
+            />
+          ))}
+          {documents.length === 0 && <p className="muted">Nessun documento trovato.</p>}
+        </div>
+      </div>
+
+      <DocumentPreviewPane
+        doc={selectedDoc}
+        tags={tags}
+        creds={creds}
+        fileUrl={selectedDoc ? documentsApi.fileUrl(selectedDoc.id) : null}
+        onSave={async (payload) => {
+          if (!selectedDoc) return;
+          await documentsApi.update(creds, selectedDoc.id, payload);
+          await refreshAll(creds);
+        }}
+        onDelete={async () => {
+          if (!selectedDoc) return;
+          await documentsApi.remove(creds, selectedDoc.id);
+          setSelectedDocId(null);
+          await refreshAll(creds);
+        }}
+      />
+
+      {showImport && (
+        <div className="modal-backdrop" onClick={() => setShowImport(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-form">
+              <ImportEnex
+                creds={creds}
+                onImported={() => refreshAll(creds)}
+              />
+              <div className="modal-actions">
+                <button className="secondary" onClick={() => setShowImport(false)}>
+                  Chiudi
+                </button>
+              </div>
             </div>
-          </>
-        )}
-
-        {view === "notes" && (
-          <NotesPanel
-            notes={notes}
-            tags={tags}
-            documents={documents}
-            defaultTagId={tagId ?? ""}
-            onCreate={async (payload) => {
-              await notesApi.create(creds, payload);
-              await refreshAll(creds);
-            }}
-            onUpdate={async (id, payload) => {
-              await notesApi.update(creds, id, payload);
-              await refreshAll(creds);
-            }}
-            onDelete={async (id) => {
-              await notesApi.remove(creds, id);
-              await refreshAll(creds);
-            }}
-            onOpenDocument={(doc) => setOpenDoc(doc)}
-          />
-        )}
-
-        {view === "import" && (
-          <ImportEnex creds={creds} onImported={() => refreshAll(creds)} />
-        )}
-      </main>
-
-      {openDoc && (
-        <DocumentModal
-          doc={openDoc}
-          tags={tags}
-          creds={creds}
-          fileUrl={documentsApi.fileUrl(openDoc.id)}
-          onClose={() => setOpenDoc(null)}
-          onSave={async (payload) => {
-            await documentsApi.update(creds, openDoc.id, payload);
-            await refreshAll(creds);
-          }}
-          onDelete={async () => {
-            await documentsApi.remove(creds, openDoc.id);
-            setOpenDoc(null);
-            await refreshAll(creds);
-          }}
-        />
+          </div>
+        </div>
       )}
     </div>
   );

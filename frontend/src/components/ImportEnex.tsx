@@ -36,7 +36,6 @@ export function ImportEnex({
         total: 0,
         processed: 0,
         documents_created: 0,
-        notes_created: 0,
         skipped: 0,
         errors: [],
       });
@@ -69,9 +68,9 @@ export function ImportEnex({
       <h2>Importa da Evernote (.enex)</h2>
       <p className="muted">
         Carica un file .enex esportato da Evernote (tasto destro sul notebook → Esporta notebook…).
-        Ogni nota diventa una nota in Paperbrain; gli eventuali allegati diventano documenti,
-        collegati alla nota. I tag già presenti su ogni nota in Evernote vengono mantenuti
-        automaticamente (tag diversi per note diverse, se è così che erano organizzate).
+        Gli allegati di ogni nota diventano documenti in Paperbrain; il testo della nota non viene
+        importato. I tag già presenti su ogni nota in Evernote vengono mantenuti automaticamente
+        (tag diversi per note diverse, se è così che erano organizzate).
       </p>
 
       <div className="import-form">
@@ -124,7 +123,7 @@ export function ImportEnex({
               : `${job.processed} / ${job.total} note elaborate (${pct}%) — stato: ${job.status}`}
           </p>
           <p className="muted small">
-            {job.notes_created} note create · {job.documents_created} documenti creati
+            {job.documents_created} documenti creati
             {job.skipped > 0 && ` · ${job.skipped} saltate per errore`}
           </p>
           {job.errors.length > 0 && (

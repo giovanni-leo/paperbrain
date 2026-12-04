@@ -1,4 +1,6 @@
-import type { Document } from "../lib/types";
+import { documentsApi } from "../lib/api";
+import type { Credentials, Document } from "../lib/types";
+import { Thumbnail } from "./Thumbnail";
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -15,23 +17,29 @@ function iconFor(mime: string): string {
   return "📁";
 }
 
-export function DocumentCard({ doc, onOpen }: { doc: Document; onOpen: () => void }) {
+export function DocumentCard({
+  doc,
+  creds,
+  active,
+  onOpen,
+}: {
+  doc: Document;
+  creds: Credentials;
+  active: boolean;
+  onOpen: () => void;
+}) {
   return (
-    <button className="card doc-card" onClick={onOpen}>
-      <div className="doc-icon">{iconFor(doc.mime_type)}</div>
+    <button className={"card doc-card" + (active ? " active" : "")} onClick={onOpen}>
+      <Thumbnail
+        url={documentsApi.thumbnailUrl(doc.id)}
+        creds={creds}
+        alt={doc.title}
+        fallback={<div className="doc-icon">{iconFor(doc.mime_type)}</div>}
+      />
       <div className="doc-title" title={doc.title}>
         {doc.title}
       </div>
       <div className="doc-meta muted">{formatSize(doc.file_size)}</div>
-      {doc.tags.length > 0 && (
-        <div className="tag-row">
-          {doc.tags.map((t) => (
-            <span key={t.id} className="tag-chip small">
-              {t.name}
-            </span>
-          ))}
-        </div>
-      )}
     </button>
   );
 }

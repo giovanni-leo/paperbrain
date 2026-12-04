@@ -7,6 +7,7 @@ from .. import models, schemas
 from ..database import get_db
 from ..security import require_auth
 from ..storage import delete_file, file_path, save_upload_file
+from ..thumbnails import delete_thumbnail, generate_thumbnail, thumbnail_path
 
 router = APIRouter(prefix="/api/documents", tags=["documents"], dependencies=[Depends(require_auth)])
 
@@ -50,14 +51,17 @@ def upload_document(
     tags = _tags_by_ids(db, parsed_tag_ids)
 
     stored_filename, size, checksum = save_upload_file(file)
+    mime_type = file.content_type or "application/octet-stream"
+    thumbnail_filename = generate_thumbnail(stored_filename, mime_type, file_path(stored_filename))
 
     document = models.Document(
         title=title or file.filename or "Untitled",
         original_filename=file.filename or stored_filename,
         stored_filename=stored_filename,
-        mime_type=file.content_type or "application/octet-stream",
+        mime_type=mime_type,
         file_size=size,
         checksum=checksum,
+        thumbnail_filename=thumbnail_filename,
         tags=tags,
     )
     db.add(document)
@@ -86,6 +90,14 @@ def download_document(document_id: str, db: Session = Depends(get_db)):
     )
 
 
+@router.get("/{document_id}/thumbnail")
+def download_thumbnail(document_id: str, db: Session = Depends(get_db)):
+    document = db.get(models.Document, document_id)
+    if not document or not document.thumbnail_filename:
+        raise HTTPException(status_code=404, detail="No thumbnail for this document")
+    return FileResponse(thumbnail_path(document.thumbnail_filename), media_type="image/jpeg")
+
+
 @router.patch("/{document_id}", response_model=schemas.DocumentOut)
 def update_document(document_id: str, payload: schemas.DocumentUpdate, db: Session = Depends(get_db)):
     document = db.get(models.Document, document_id)
@@ -108,5 +120,6 @@ def delete_document(document_id: str, db: Session = Depends(get_db)):
     if not document:
         raise HTTPException(status_code=404, detail="Document not found")
     delete_file(document.stored_filename)
+    delete_thumbnail(document.thumbnail_filename)
     db.delete(document)
     db.commit()

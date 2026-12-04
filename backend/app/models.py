@@ -26,20 +26,6 @@ document_tags = Table(
     Column("tag_id", String, ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True),
 )
 
-note_tags = Table(
-    "note_tags",
-    Base.metadata,
-    Column("note_id", String, ForeignKey("notes.id", ondelete="CASCADE"), primary_key=True),
-    Column("tag_id", String, ForeignKey("tags.id", ondelete="CASCADE"), primary_key=True),
-)
-
-note_documents = Table(
-    "note_documents",
-    Base.metadata,
-    Column("note_id", String, ForeignKey("notes.id", ondelete="CASCADE"), primary_key=True),
-    Column("document_id", String, ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True),
-)
-
 
 def gen_id() -> str:
     return uuid.uuid4().hex
@@ -55,7 +41,6 @@ class Tag(Base):
 
     parent = relationship("Tag", remote_side=[id], backref="children")
     documents = relationship("Document", secondary=document_tags, back_populates="tags")
-    notes = relationship("Note", secondary=note_tags, back_populates="tags")
 
 
 class Document(Base):
@@ -70,23 +55,8 @@ class Document(Base):
     checksum = Column(String, nullable=False)
     # Populated by a future OCR/indexing stage; searchable even before that stage exists.
     content_text = Column(Text, nullable=True)
+    thumbnail_filename = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utcnow)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
 
     tags = relationship("Tag", secondary=document_tags, back_populates="documents")
-    notes = relationship("Note", back_populates="document")
-
-
-class Note(Base):
-    __tablename__ = "notes"
-
-    id = Column(String, primary_key=True, default=gen_id)
-    title = Column(String, nullable=False)
-    body = Column(Text, nullable=False, default="")
-    document_id = Column(String, ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
-    created_at = Column(DateTime(timezone=True), default=utcnow)
-    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
-
-    document = relationship("Document", back_populates="notes")
-    documents = relationship("Document", secondary=note_documents)
-    tags = relationship("Tag", secondary=note_tags, back_populates="notes")

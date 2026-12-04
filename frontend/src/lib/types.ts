@@ -17,17 +17,6 @@ export interface Document {
   tags: Tag[];
 }
 
-export interface Note {
-  id: string;
-  title: string;
-  body: string;
-  document_id: string | null;
-  created_at: string;
-  updated_at: string;
-  tags: Tag[];
-  documents: Document[];
-}
-
 export interface Credentials {
   username: string;
   password: string;

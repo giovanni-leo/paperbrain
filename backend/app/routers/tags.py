@@ -34,19 +34,13 @@ def _with_item_counts(db: Session, tags: list[models.Tag]) -> list[dict]:
         .group_by(models.document_tags.c.tag_id)
         .all()
     )
-    note_counts = dict(
-        db.query(models.note_tags.c.tag_id, func.count(models.note_tags.c.note_id))
-        .filter(models.note_tags.c.tag_id.in_(tag_ids))
-        .group_by(models.note_tags.c.tag_id)
-        .all()
-    )
     return [
         {
             "id": t.id,
             "name": t.name,
             "color": t.color,
             "parent_id": t.parent_id,
-            "item_count": doc_counts.get(t.id, 0) + note_counts.get(t.id, 0),
+            "item_count": doc_counts.get(t.id, 0),
         }
         for t in tags
     ]

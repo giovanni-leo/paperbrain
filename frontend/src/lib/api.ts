@@ -1,4 +1,4 @@
-import type { Credentials, Document, Note, Tag } from "./types";
+import type { Credentials, Document, Tag } from "./types";
 
 const API_BASE = "/api";
 
@@ -74,6 +74,7 @@ export const documentsApi = {
   remove: (creds: Credentials, id: string) =>
     request<void>(creds, `/documents/${id}`, { method: "DELETE" }),
   fileUrl: (id: string) => `${API_BASE}/documents/${id}/file`,
+  thumbnailUrl: (id: string) => `${API_BASE}/documents/${id}/thumbnail`,
 };
 
 export const tagsApi = {
@@ -97,55 +98,12 @@ export const tagsApi = {
   remove: (creds: Credentials, id: string) => request<void>(creds, `/tags/${id}`, { method: "DELETE" }),
 };
 
-export const notesApi = {
-  list: (creds: Credentials, params?: { q?: string; tagId?: string }) => {
-    const search = new URLSearchParams();
-    if (params?.q) search.set("q", params.q);
-    if (params?.tagId) search.set("tag_id", params.tagId);
-    const qs = search.toString();
-    return request<Note[]>(creds, `/notes${qs ? `?${qs}` : ""}`);
-  },
-  create: (
-    creds: Credentials,
-    payload: {
-      title: string;
-      body?: string;
-      document_id?: string | null;
-      tag_ids?: string[];
-      document_ids?: string[];
-    },
-  ) =>
-    request<Note>(creds, "/notes", {
-      method: "POST",
-      headers: jsonHeaders(),
-      body: JSON.stringify(payload),
-    }),
-  update: (
-    creds: Credentials,
-    id: string,
-    payload: Partial<{
-      title: string;
-      body: string;
-      document_id: string | null;
-      tag_ids: string[];
-      document_ids: string[];
-    }>,
-  ) =>
-    request<Note>(creds, `/notes/${id}`, {
-      method: "PATCH",
-      headers: jsonHeaders(),
-      body: JSON.stringify(payload),
-    }),
-  remove: (creds: Credentials, id: string) => request<void>(creds, `/notes/${id}`, { method: "DELETE" }),
-};
-
 export interface ImportJobStatus {
   job_id: string;
   status: "pending" | "running" | "completed" | "failed";
   total: number;
   processed: number;
   documents_created: number;
-  notes_created: number;
   skipped: number;
   errors: string[];
 }
