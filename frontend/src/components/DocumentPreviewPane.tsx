@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import type { Credentials, Document, Tag } from "../lib/types";
 
+const TEXT_STATUS_LABELS: Record<NonNullable<Document["text_status"]>, string> = {
+  pending: "Testo in attesa di lettura…",
+  processing: "Lettura del testo in corso…",
+  done: "Testo indicizzato: cercabile nel contenuto.",
+  failed: "Testo non leggibile: cercabile solo per titolo e nome file.",
+};
+
 export function DocumentPreviewPane({
   doc,
   tags,
@@ -97,6 +104,7 @@ export function DocumentPreviewPane({
           <input value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <p className="muted small">{doc.original_filename}</p>
+        <p className="muted small">{TEXT_STATUS_LABELS[doc.text_status ?? "pending"]}</p>
 
         <label>Tag</label>
         <div className="tag-cloud">

@@ -26,6 +26,7 @@ function App() {
   const [showImport, setShowImport] = useState(false);
 
   const [uploading, setUploading] = useState(false);
+  const [indexPending, setIndexPending] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const refreshAll = useCallback(
@@ -48,6 +49,18 @@ function App() {
   useEffect(() => {
     if (creds) refreshAll(creds);
   }, [creds, refreshAll]);
+
+  useEffect(() => {
+    if (!creds) return;
+    const poll = () =>
+      documentsApi
+        .indexingStatus(creds)
+        .then((s) => setIndexPending(s.pending))
+        .catch(() => {});
+    poll();
+    const timer = setInterval(poll, 15000);
+    return () => clearInterval(timer);
+  }, [creds]);
 
   useEffect(() => {
     if (selectedDocId && !documents.some((d) => d.id === selectedDocId)) {
@@ -131,7 +144,7 @@ function App() {
           <h1>Paperbrain</h1>
           <input
             className="search-box"
-            placeholder="Cerca…"
+            placeholder="Cerca nel titolo e nel testo…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -141,6 +154,11 @@ function App() {
 
         <UploadDropzone onFiles={handleUploadFiles} />
         {uploading && <p className="muted small">Caricamento in corso…</p>}
+        {indexPending > 0 && (
+          <p className="muted small">
+            Lettura del testo in corso: {indexPending} {indexPending === 1 ? "documento" : "documenti"} in coda.
+          </p>
+        )}
 
         <div className="doc-grid">
           {documents.map((doc) => (

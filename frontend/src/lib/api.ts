@@ -1,4 +1,4 @@
-import type { Credentials, Document, Tag } from "./types";
+import type { Credentials, Document, IndexingStatus, Tag } from "./types";
 
 const API_BASE = "/api";
 
@@ -73,6 +73,7 @@ export const documentsApi = {
     }),
   remove: (creds: Credentials, id: string) =>
     request<void>(creds, `/documents/${id}`, { method: "DELETE" }),
+  indexingStatus: (creds: Credentials) => request<IndexingStatus>(creds, "/documents/indexing-status"),
   fileUrl: (id: string) => `${API_BASE}/documents/${id}/file`,
   thumbnailUrl: (id: string) => `${API_BASE}/documents/${id}/thumbnail`,
 };

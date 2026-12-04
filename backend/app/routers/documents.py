@@ -1,12 +1,14 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse
-from sqlalchemy import or_
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from .. import models, schemas
 from ..database import get_db
+from ..search import apply_search
 from ..security import require_auth
 from ..storage import delete_file, file_path, save_upload_file
+from ..text_index import STATUS_DONE, STATUS_FAILED, notify
 from ..thumbnails import delete_thumbnail, generate_thumbnail, thumbnail_path
 
 router = APIRouter(prefix="/api/documents", tags=["documents"], dependencies=[Depends(require_auth)])
@@ -45,21 +47,24 @@ def list_documents(
     db: Session = Depends(get_db),
 ):
     query = db.query(models.Document)
+    if tag_id:
+        # Searching inside a tag also covers its descendants; a plain tag
+        # click shows only that tag's own documents.
+        tag_ids = _tag_and_descendant_ids(db, tag_id) if q else {tag_id}
+        query = query.filter(models.Document.tags.any(models.Tag.id.in_(tag_ids)))
     if q:
-        like = f"%{q}%"
-        query = query.filter(
-            or_(models.Document.title.ilike(like), models.Document.original_filename.ilike(like))
-        )
-        # Searching inside a selected tag also reaches into its descendant
-        # tags — clicking the tag itself still shows only its exact
-        # documents, but typing a search should look through the whole
-        # branch, not just that one tag.
-        if tag_id:
-            tag_ids = _tag_and_descendant_ids(db, tag_id)
-            query = query.filter(models.Document.tags.any(models.Tag.id.in_(tag_ids)))
-    elif tag_id:
-        query = query.filter(models.Document.tags.any(models.Tag.id == tag_id))
+        return apply_search(query, db, q).all()
     return query.order_by(models.Document.created_at.desc()).all()
+
+
+@router.get("/indexing-status", response_model=schemas.IndexingStatus)
+def indexing_status(db: Session = Depends(get_db)):
+    counts = dict(
+        db.query(models.Document.text_status, func.count()).group_by(models.Document.text_status).all()
+    )
+    done = counts.pop(STATUS_DONE, 0)
+    failed = counts.pop(STATUS_FAILED, 0)
+    return schemas.IndexingStatus(pending=sum(counts.values()), done=done, failed=failed)
 
 
 @router.post("", response_model=schemas.DocumentOut, status_code=201)
@@ -89,6 +94,7 @@ def upload_document(
     db.add(document)
     db.commit()
     db.refresh(document)
+    notify()
     return document
 
 

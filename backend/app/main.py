@@ -5,7 +5,9 @@ from .config import settings
 from .database import Base, engine
 from .routers import documents, imports, tags
 from .schema_sync import sync_missing_columns
+from .search import setup_search
 from .storage import ensure_upload_dir
+from .text_index import start_worker
 
 app = FastAPI(title="Paperbrain", version="0.1.0")
 
@@ -24,6 +26,8 @@ def on_startup() -> None:
     ensure_upload_dir()
     Base.metadata.create_all(bind=engine)
     sync_missing_columns(engine, Base.metadata)
+    setup_search(engine)
+    start_worker()
 
 
 @app.get("/api/health")

@@ -9,6 +9,7 @@ from . import models
 from .database import SessionLocal
 from .import_jobs import add_error, increment, update_job
 from .storage import file_path, save_bytes
+from .text_index import notify
 from .thumbnails import generate_thumbnail
 
 _TITLE_RE = re.compile(r"<title>(.*?)</title>", re.DOTALL)
@@ -147,6 +148,7 @@ def run_enex_import(job_id: str, enex_path: str, tag_name: str | None) -> None:
                 pending_commits += 1
                 if pending_commits >= 25:
                     db.commit()
+                    notify()
                     pending_commits = 0
 
             except Exception as exc:  # keep going; record and move on
@@ -157,6 +159,7 @@ def run_enex_import(job_id: str, enex_path: str, tag_name: str | None) -> None:
             increment(job_id, processed=1)
 
         db.commit()
+        notify()
         update_job(job_id, status="completed")
     except Exception as exc:
         update_job(job_id, status="failed")

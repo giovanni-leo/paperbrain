@@ -35,7 +35,14 @@ class DocumentOut(BaseModel):
     file_size: int
     created_at: datetime
     updated_at: datetime
+    text_status: str | None = None
     tags: list[TagOut] = []
+
+
+class IndexingStatus(BaseModel):
+    pending: int
+    done: int
+    failed: int
 
 
 class DocumentUpdate(BaseModel):

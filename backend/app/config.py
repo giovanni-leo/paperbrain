@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     app_username: str = "admin"
     app_password: str = "change-me"
     cors_origins: str = "*"
+    ocr_languages: str = "ita+eng+fra+deu"
 
     class Config:
         env_file = ".env"

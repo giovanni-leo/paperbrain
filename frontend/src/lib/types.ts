@@ -14,7 +14,14 @@ export interface Document {
   file_size: number;
   created_at: string;
   updated_at: string;
+  text_status: "pending" | "processing" | "done" | "failed" | null;
   tags: Tag[];
+}
+
+export interface IndexingStatus {
+  pending: number;
+  done: number;
+  failed: number;
 }
 
 export interface Credentials {

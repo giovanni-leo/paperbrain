@@ -12,19 +12,20 @@ flessibilità dei tag di Evernote con la solidità di Paperless-ngx.
   dei documenti del tag selezionato al centro, anteprima completa del
   documento a destra (prima pagina per i PDF, con possibilità di scorrere
   le pagine successive)
-- Ricerca per titolo/nome file
+- Ricerca full-text su titolo, nome file e contenuto dei documenti: il testo
+  dei PDF digitali viene estratto con `pdftotext`, quello di scansioni e
+  immagini con OCR (Tesseract, italiano/inglese/francese/tedesco, configurabile
+  con `OCR_LANGUAGES`). L'estrazione gira in background a bassa priorità;
+  l'indice Postgres ignora gli accenti e riconosce le varianti delle parole
 - Anteprima in-app per immagini e PDF, download dell'originale
 - Autenticazione HTTP Basic con un singolo utente amministratore
 
 ## Roadmap
 
-- **Fase 2 — OCR e indicizzazione**: estrazione testo da scansioni/immagini
-  (Tesseract) e ricerca full-text sul contenuto dei documenti (il campo
-  `content_text` è già presente nel modello dati, pronto per essere popolato).
-- **Fase 3 — Estrazione AI**: riassunti, tagging automatico e risposta a
+- **Estrazione AI**: riassunti, tagging automatico e risposta a
   domande sui documenti tramite l'API Claude; estrazione di campi strutturati
   (es. data, importo, mittente di una fattura).
-- Autenticazione multi-utente, versionamento dei documenti, OCR asincrono in coda.
+- Autenticazione multi-utente, versionamento dei documenti.
 
 ## Architettura
 

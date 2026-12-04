@@ -53,8 +53,8 @@ class Document(Base):
     mime_type = Column(String, nullable=False)
     file_size = Column(Integer, nullable=False)
     checksum = Column(String, nullable=False)
-    # Populated by a future OCR/indexing stage; searchable even before that stage exists.
     content_text = Column(Text, nullable=True)
+    text_status = Column(String, nullable=True, default="pending")
     thumbnail_filename = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), default=utcnow)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
